@@ -742,6 +742,51 @@ app.get(
         }
     }
 );
+app.get(
+    "/api/barber/profile",
+    authenticate,
+    allowRole("barber"),
+    async (req, res) => {
+        try {
+            const result = await pool.query(
+                `SELECT
+                    b.id,
+                    b.user_id,
+                    b.shop_name,
+                    b.address,
+                    b.city,
+                    b.services,
+                    b.shop_photo,
+                    b.verified,
+                    u.name
+                 FROM barbers b
+                 JOIN users u ON u.id = b.user_id
+                 WHERE b.user_id = $1`,
+                [req.user.id]
+            );
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Shop profile not found"
+                });
+            }
+
+            return res.json({
+                success: true,
+                barber: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("BARBER PROFILE LOAD ERROR:", error);
+
+            return res.status(500).json({
+                success: false,
+                message: "Could not load shop profile"
+            });
+        }
+    }
+);
 app.patch(
     "/api/barber/profile",
     authenticate,
