@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOUR BARBER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#101010;color:white}
+header{padding:20px 6%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333}
+.logo{font-size:25px;font-weight:bold;color:#d6ae62}
+nav a{color:white;text-decoration:none;margin-left:20px}
+.hero{text-align:center;padding:85px 15px 65px;background:linear-gradient(135deg,#171717,#292015)}
+.hero h1{font-size:48px;color:#d6ae62;margin:0 0 15px}
+.hero p{color:#ddd;font-size:18px}
+.btn{background:#d6ae62;color:#111;padding:13px 23px;border:0;border-radius:6px;font-weight:bold;cursor:pointer;margin:8px}
+.container{max-width:1100px;margin:auto;padding:35px 20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
+.card{background:#202020;padding:25px;border:1px solid #444;border-radius:12px}
+.card h3{color:#d6ae62}
+input,select{width:100%;padding:13px;margin:8px 0;background:#292929;color:white;border:1px solid #555;border-radius:6px}
+footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #333}
+@media(max-width:600px){header{flex-wrap:wrap;gap:12px}nav a{margin-left:10px}.hero h1{font-size:35px}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">✂ YOUR BARBER</div>
+<nav>
+<a href="#home">Home</a>
+<a href="#services">Services</a>
+<a href="#login">Login</a>
+</nav>
+</header>
+
+<section class="hero" id="home">
+<h1>YOUR BARBER</h1>
+<p>Find Your Barber. Book Your Style.</p>
+<p>Find trusted barber shops near you and book your appointment online.</p>
+<button class="btn" onclick="location.href='#search'">Find a Barber</button>
+<button class="btn" onclick="location.href='#login'">Join as Barber</button>
+</section>
+
+<section class="container" id="services">
+<h2>Why Choose YOUR BARBER?</h2>
+<div class="cards">
+<div class="card"><h3>Find Nearby Barbers</h3><p>Search by city or your current location.</p></div>
+<div class="card"><h3>Easy Appointment</h3><p>Choose your preferred date and time.</p></div>
+<div class="card"><h3>Customer Reviews</h3><p>Read ratings and share your experience.</p></div>
+</div>
+</section>
+
+<section class="container" id="search">
+<h2>Find Your Barber</h2>
+<input id="city" placeholder="Enter City Name">
+<button class="btn" onclick="findBarbers()">Search Barber</button>
+<div id="results" class="cards"></div>
+</section>
+
+<section class="container" id="login">
+<h2>Choose Your Login</h2>
+<div class="cards">
+<div class="card">
+<h3>Customer Login</h3>
+<p>Book your favourite barber.</p>
+<input id="cmobile" placeholder="Mobile Number">
+<input id="cpassword" type="password" placeholder="Password">
+<button class="btn" onclick="login('customer')">Customer Login</button>
+</div>
+<div class="card">
+<h3>Barber Login</h3>
+<p>Manage your shop and bookings.</p>
+<input id="bmobile" placeholder="Mobile Number">
+<input id="bpassword" type="password" placeholder="Password">
+<button class="btn" onclick="login('barber')">Barber Login</button>
+</div>
+</div>
+</section>
+
+<footer>© 2026 YOUR BARBER | All Rights Reserved</footer>
+
+<script>
+async function login(role){
+const mobile=document.getElementById(role==='customer'?'cmobile':'bmobile').value;
+const password=document.getElementById(role==='customer'?'cpassword':'bpassword').value;
+
+try{
+const r=await fetch('/api/login',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({mobile,password,role})
+});
+const data=await r.json();
+if(!data.success){alert(data.message);return}
+sessionStorage.setItem('yourBarberToken',data.token);
+sessionStorage.setItem('yourBarberUser',JSON.stringify(data.user));
+alert('Login Successful');
+}catch(e){alert('Server Error')}
+}
+
+async function findBarbers(){
+const city=document.getElementById('city').value.trim();
+const r=await fetch('/api/barbers?city='+encodeURIComponent(city));
+const data=await r.json();
+const results=document.getElementById('results');
+results.innerHTML='';
+if(!data.barbers.length){results.innerHTML='<p>No verified barbers found.</p>';return}
+data.barbers.forEach(b=>{
+const card=document.createElement('div');
+card.className='card';
+const h=document.createElement('h3');
+h.textContent=b.shop_name;
+const p=document.createElement('p');
+p.textContent=b.city+' - '+b.address;
+card.append(h,p);
+results.appendChild(card);
+});
+}
+</script>
+</body>
+</html>
