@@ -3,6 +3,8 @@ const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+const path = require("path");
 const { Pool } = require("pg");
 require("dotenv").config();
 
@@ -10,7 +12,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static("public"));
+app.use(express.static(path.join(__dirname, "public")));
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -20,7 +22,9 @@ const pool = new Pool({
 });
 
 const JWT_SECRET = process.env.JWT_SECRET;
+const ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY;
 
+// DATABASE SETUP
 async function setupDatabase() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
@@ -29,8 +33,14 @@ async function setupDatabase() {
             mobile VARCHAR(10) UNIQUE NOT NULL,
             password TEXT NOT NULL,
             role VARCHAR(20) NOT NULL,
+            is_active BOOLEAN DEFAULT TRUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    `);
+
+    await pool.query(`
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE
     `);
 
     await pool.query(`
@@ -42,8 +52,23 @@ async function setupDatabase() {
             city VARCHAR(100) NOT NULL,
             services JSONB DEFAULT '[]',
             verified BOOLEAN DEFAULT FALSE,
+            verification_status VARCHAR(20) DEFAULT 'pending',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    `);
+
+    await pool.query(`
+        ALTER TABLE barbers
+        ADD COLUMN IF NOT EXISTS verification_status
+        VARCHAR(20) DEFAULT 'pending'
+    `);
+
+    await pool.query(`
+        UPDATE barbers
+        SET verification_status =
+            CASE WHEN verified = TRUE THEN 'verified'
+            ELSE 'pending' END
+        WHERE verification_status IS NULL
     `);
 
     await pool.query(`
@@ -73,7 +98,8 @@ async function setupDatabase() {
     console.log("YOUR BARBER Database Ready");
 }
 
-function authenticate(req, res, next) {
+// AUTHENTICATION
+async function authenticate(req, res, next) {
     const token = req.headers.authorization?.split(" ")[1];
 
     if (!token) {
@@ -84,9 +110,34 @@ function authenticate(req, res, next) {
     }
 
     try {
-        req.user = jwt.verify(token, JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
+
+        const result = await pool.query(
+            `SELECT id, name, mobile, role, is_active
+             FROM users WHERE id=$1`,
+            [decoded.id]
+        );
+
+        if (!result.rows.length || !result.rows[0].is_active) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account is inactive"
+            });
+        }
+
+        const user = result.rows[0];
+
+        if (user.role !== decoded.role) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid login session"
+            });
+        }
+
+        req.user = user;
         next();
-    } catch {
+
+    } catch (error) {
         res.status(401).json({
             success: false,
             message: "Invalid login session"
@@ -106,8 +157,14 @@ function allowRole(role) {
     };
 }
 
+function adminOnly(req, res, next) {
+    return allowRole("admin")(req, res, next);
+}
+
 // CUSTOMER / BARBER REGISTRATION
 app.post("/api/register", async (req, res) => {
+    const client = await pool.connect();
+
     try {
         const {
             name, mobile, password, role,
@@ -128,7 +185,7 @@ app.post("/api/register", async (req, res) => {
             });
         }
 
-        if (password.length < 8) {
+        if (typeof password !== "string" || password.length < 8) {
             return res.status(400).json({
                 success: false,
                 message: "Password must be at least 8 characters"
@@ -151,17 +208,19 @@ app.post("/api/register", async (req, res) => {
 
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        const result = await pool.query(
+        await client.query("BEGIN");
+
+        const result = await client.query(
             `INSERT INTO users (name, mobile, password, role)
              VALUES ($1, $2, $3, $4)
              RETURNING id, name, mobile, role`,
-            [name, mobile, hashedPassword, role]
+            [name.trim(), mobile, hashedPassword, role]
         );
 
         const user = result.rows[0];
 
         if (role === "barber") {
-            await pool.query(
+            await client.query(
                 `INSERT INTO barbers
                 (user_id, shop_name, address, city, services)
                 VALUES ($1, $2, $3, $4, $5)`,
@@ -170,18 +229,24 @@ app.post("/api/register", async (req, res) => {
                     shop_name,
                     address,
                     city,
-                    JSON.stringify(services || [])
+                    JSON.stringify(Array.isArray(services) ? services : [])
                 ]
             );
         }
 
+        await client.query("COMMIT");
+
         res.json({
             success: true,
-            message: "Registration successful",
+            message: role === "barber"
+                ? "Registration successful. Waiting for admin verification."
+                : "Registration successful",
             user
         });
 
     } catch (error) {
+        await client.query("ROLLBACK");
+
         console.error(error);
 
         res.status(400).json({
@@ -190,16 +255,123 @@ app.post("/api/register", async (req, res) => {
                 ? "Mobile number already registered"
                 : "Registration failed"
         });
+
+    } finally {
+        client.release();
     }
 });
 
-// LOGIN
+// ONE-TIME ADMIN SETUP
+app.post("/api/admin/setup", async (req, res) => {
+    const client = await pool.connect();
+
+    try {
+        const { name, mobile, password } = req.body;
+        const providedKey = req.headers["x-admin-setup-key"];
+
+        if (!ADMIN_SETUP_KEY || !providedKey) {
+            return res.status(403).json({
+                success: false,
+                message: "Admin setup is not authorized"
+            });
+        }
+
+        const expected = Buffer.from(ADMIN_SETUP_KEY);
+        const provided = Buffer.from(String(providedKey));
+
+        if (
+            expected.length !== provided.length ||
+            !crypto.timingSafeEqual(expected, provided)
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Invalid admin setup key"
+            });
+        }
+
+        if (
+            !name || !/^[6-9]\d{9}$/.test(mobile) ||
+            typeof password !== "string" || password.length < 12
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Name, valid mobile and password of at least 12 characters are required"
+            });
+        }
+
+        await client.query("BEGIN");
+
+        // Prevent two simultaneous first-admin requests.
+        await client.query("SELECT pg_advisory_xact_lock(718223)");
+
+        const existing = await client.query(
+            "SELECT id FROM users WHERE role='admin' LIMIT 1"
+        );
+
+        if (existing.rows.length) {
+            await client.query("ROLLBACK");
+
+            return res.status(403).json({
+                success: false,
+                message: "Admin account has already been created"
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+
+        const result = await client.query(
+            `INSERT INTO users (name, mobile, password, role)
+             VALUES ($1, $2, $3, 'admin')
+             RETURNING id, name, mobile, role`,
+            [name.trim(), mobile, hashedPassword]
+        );
+
+        await client.query("COMMIT");
+
+        res.json({
+            success: true,
+            message: "Admin account created successfully",
+            user: result.rows[0]
+        });
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error(error);
+
+        res.status(400).json({
+            success: false,
+            message: error.code === "23505"
+                ? "Mobile number already registered"
+                : "Admin setup failed"
+        });
+
+    } finally {
+        client.release();
+    }
+});
+
+// LOGIN: CUSTOMER / BARBER / ADMIN
 app.post("/api/login", async (req, res) => {
     try {
         const { mobile, password, role } = req.body;
 
+        if (!mobile || !password || !role) {
+            return res.status(400).json({
+                success: false,
+                message: "Mobile, password and account type are required"
+            });
+        }
+
+        if (!["customer", "barber", "admin"].includes(role)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid account type"
+            });
+        }
+
         const result = await pool.query(
-            "SELECT * FROM users WHERE mobile=$1 AND role=$2",
+            `SELECT * FROM users
+             WHERE mobile=$1 AND role=$2`,
             [mobile, role]
         );
 
@@ -212,10 +384,14 @@ app.post("/api/login", async (req, res) => {
 
         const user = result.rows[0];
 
-        const valid = await bcrypt.compare(
-            password,
-            user.password
-        );
+        if (!user.is_active) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been blocked"
+            });
+        }
+
+        const valid = await bcrypt.compare(password, user.password);
 
         if (!valid) {
             return res.status(401).json({
@@ -247,6 +423,7 @@ app.post("/api/login", async (req, res) => {
 
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             success: false,
             message: "Login failed"
@@ -254,16 +431,33 @@ app.post("/api/login", async (req, res) => {
     }
 });
 
-// BARBER LIST
+// VERIFIED BARBER LIST
 app.get("/api/barbers", async (req, res) => {
     try {
         const { city } = req.query;
 
         const result = await pool.query(`
-            SELECT b.*, u.name, u.mobile
+            SELECT
+                b.id,
+                b.shop_name,
+                b.address,
+                b.city,
+                b.services,
+                u.name,
+                (
+                    SELECT ROUND(AVG(r.rating)::numeric, 1)
+                    FROM reviews r
+                    WHERE r.barber_id=b.id
+                ) AS average_rating,
+                (
+                    SELECT COUNT(*)
+                    FROM reviews r
+                    WHERE r.barber_id=b.id
+                ) AS total_reviews
             FROM barbers b
             JOIN users u ON u.id=b.user_id
             WHERE b.verified=true
+            AND u.is_active=true
             AND ($1::text IS NULL OR LOWER(b.city)=LOWER($1))
             ORDER BY b.id DESC
         `, [city || null]);
@@ -274,6 +468,8 @@ app.get("/api/barbers", async (req, res) => {
         });
 
     } catch (error) {
+        console.error(error);
+
         res.status(500).json({
             success: false,
             message: "Could not load barbers"
@@ -282,166 +478,465 @@ app.get("/api/barbers", async (req, res) => {
 });
 
 // CUSTOMER BOOKING
-app.post("/api/appointments", authenticate, allowRole("customer"), async (req, res) => {
-    try {
-        const { barber_id, appointment_date, appointment_time, service } = req.body;
+app.post(
+    "/api/appointments",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            const {
+                barber_id,
+                appointment_date,
+                appointment_time,
+                service
+            } = req.body;
 
-        if (!barber_id || !appointment_date || !appointment_time || !service) {
-            return res.status(400).json({
+            if (!barber_id || !appointment_date ||
+                !appointment_time || !service) {
+                return res.status(400).json({
+                    success: false,
+                    message: "All booking fields are required"
+                });
+            }
+
+            const result = await pool.query(
+                `INSERT INTO appointments
+                (customer_id, barber_id, appointment_date, appointment_time, service)
+                SELECT $1, id, $3, $4, $5
+                FROM barbers
+                WHERE id=$2 AND verified=true
+                RETURNING *`,
+                [
+                    req.user.id,
+                    barber_id,
+                    appointment_date,
+                    appointment_time,
+                    service
+                ]
+            );
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Verified barber not found"
+                });
+            }
+
+            res.json({
+                success: true,
+                message: "Appointment request sent",
+                appointment: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error(error);
+
+            res.status(500).json({
                 success: false,
-                message: "All booking fields are required"
+                message: "Booking failed"
             });
         }
-
-        const result = await pool.query(
-            `INSERT INTO appointments
-            (customer_id, barber_id, appointment_date, appointment_time, service)
-            SELECT $1, id, $3, $4, $5
-            FROM barbers
-            WHERE id=$2 AND verified=true
-            RETURNING *`,
-            [req.user.id, barber_id, appointment_date, appointment_time, service]
-        );
-
-        if (!result.rows.length) {
-            return res.status(404).json({
-                success: false,
-                message: "Verified barber not found"
-            });
-        }
-
-        res.json({
-            success: true,
-            message: "Appointment request sent",
-            appointment: result.rows[0]
-        });
-
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({
-            success: false,
-            message: "Booking failed"
-        });
     }
-});
+);
 
 // BARBER VIEW BOOKINGS
-app.get("/api/barber/appointments", authenticate, allowRole("barber"), async (req, res) => {
-    const result = await pool.query(`
-        SELECT a.*, u.name AS customer_name, u.mobile
-        FROM appointments a
-        JOIN barbers b ON b.id=a.barber_id
-        JOIN users u ON u.id=a.customer_id
-        WHERE b.user_id=$1
-        ORDER BY a.appointment_date DESC
-    `, [req.user.id]);
+app.get(
+    "/api/barber/appointments",
+    authenticate,
+    allowRole("barber"),
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT a.*, u.name AS customer_name, u.mobile
+                FROM appointments a
+                JOIN barbers b ON b.id=a.barber_id
+                JOIN users u ON u.id=a.customer_id
+                WHERE b.user_id=$1
+                ORDER BY a.appointment_date DESC
+            `, [req.user.id]);
 
-    res.json({
-        success: true,
-        appointments: result.rows
-    });
-});
+            res.json({
+                success: true,
+                appointments: result.rows
+            });
 
-// BARBER ACCEPT / REJECT
-app.patch("/api/barber/appointments/:id", authenticate, allowRole("barber"), async (req, res) => {
-    try {
-        const { status } = req.body;
-
-        if (!["accepted", "rejected", "completed"].includes(status)) {
-            return res.status(400).json({
+        } catch (error) {
+            res.status(500).json({
                 success: false,
-                message: "Invalid appointment status"
+                message: "Could not load appointments"
             });
         }
-
-        const result = await pool.query(`
-            UPDATE appointments a
-            SET status=$1
-            FROM barbers b
-            WHERE a.id=$2
-            AND a.barber_id=b.id
-            AND b.user_id=$3
-            AND (
-                (a.status='pending' AND $1 IN ('accepted','rejected'))
-                OR (a.status='accepted' AND $1='completed')
-            )
-            RETURNING a.*
-        `, [status, req.params.id, req.user.id]);
-
-        if (!result.rows.length) {
-            return res.status(404).json({
-                success: false,
-                message: "Appointment not found or cannot be updated"
-            });
-        }
-
-        res.json({
-            success: true,
-            appointment: result.rows[0]
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Update failed"
-        });
     }
-});
+);
+
+// BARBER ACCEPT / REJECT / COMPLETE
+app.patch(
+    "/api/barber/appointments/:id",
+    authenticate,
+    allowRole("barber"),
+    async (req, res) => {
+        try {
+            const { status } = req.body;
+
+            if (!["accepted", "rejected", "completed"].includes(status)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid appointment status"
+                });
+            }
+
+            const result = await pool.query(`
+                UPDATE appointments a
+                SET status=$1
+                FROM barbers b
+                WHERE a.id=$2
+                AND a.barber_id=b.id
+                AND b.user_id=$3
+                AND (
+                    (a.status='pending' AND $1 IN ('accepted','rejected'))
+                    OR (a.status='accepted' AND $1='completed')
+                )
+                RETURNING a.*
+            `, [status, req.params.id, req.user.id]);
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Appointment not found or cannot be updated"
+                });
+            }
+
+            res.json({
+                success: true,
+                appointment: result.rows[0]
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Update failed"
+            });
+        }
+    }
+);
 
 // CUSTOMER FEEDBACK
-app.post("/api/reviews", authenticate, allowRole("customer"), async (req, res) => {
-    try {
-        const { barber_id, rating, feedback } = req.body;
+app.post(
+    "/api/reviews",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            const { barber_id, rating, feedback } = req.body;
 
-        const result = await pool.query(`
-            INSERT INTO reviews (customer_id, barber_id, rating, feedback)
-            SELECT $1, a.barber_id, $3, $4
-            FROM appointments a
-            WHERE a.customer_id=$1
-            AND a.barber_id=$2
-            AND a.status='completed'
-            AND NOT EXISTS (
-                SELECT 1 FROM reviews r
-                WHERE r.customer_id=$1 AND r.barber_id=a.barber_id
-            )
-            RETURNING *
-        `, [req.user.id, barber_id, rating, feedback || ""]);
+            if (
+                !barber_id ||
+                !Number.isInteger(rating) ||
+                rating < 1 ||
+                rating > 5
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Select a barber and rating from 1 to 5"
+                });
+            }
 
-        if (!result.rows.length) {
-            return res.status(400).json({
+            const result = await pool.query(`
+                INSERT INTO reviews
+                (customer_id, barber_id, rating, feedback)
+                SELECT $1, a.barber_id, $3, $4
+                FROM appointments a
+                WHERE a.customer_id=$1
+                AND a.barber_id=$2
+                AND a.status='completed'
+                AND NOT EXISTS (
+                    SELECT 1 FROM reviews r
+                    WHERE r.customer_id=$1
+                    AND r.barber_id=a.barber_id
+                )
+                RETURNING *
+            `, [
+                req.user.id,
+                barber_id,
+                rating,
+                String(feedback || "").slice(0, 1000)
+            ]);
+
+            if (!result.rows.length) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Complete an appointment before reviewing. One review per barber is allowed."
+                });
+            }
+
+            res.json({
+                success: true,
+                message: "Feedback submitted"
+            });
+
+        } catch (error) {
+            res.status(500).json({
                 success: false,
-                message: "Complete an appointment before reviewing"
+                message: "Feedback failed"
             });
         }
-
-        res.json({
-            success: true,
-            message: "Feedback submitted"
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Feedback failed"
-        });
     }
-});
+);
 
 // CUSTOMER APPOINTMENT HISTORY
-app.get("/api/my-appointments", authenticate, allowRole("customer"), async (req, res) => {
-    const result = await pool.query(`
-        SELECT a.*, b.shop_name, b.city
-        FROM appointments a
-        JOIN barbers b ON b.id=a.barber_id
-        WHERE a.customer_id=$1
-        ORDER BY a.created_at DESC
-    `, [req.user.id]);
+app.get(
+    "/api/my-appointments",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT a.*, b.shop_name, b.city
+                FROM appointments a
+                JOIN barbers b ON b.id=a.barber_id
+                WHERE a.customer_id=$1
+                ORDER BY a.created_at DESC
+            `, [req.user.id]);
 
-    res.json({
-        success: true,
-        appointments: result.rows
-    });
-});
+            res.json({
+                success: true,
+                appointments: result.rows
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not load appointment history"
+            });
+        }
+    }
+);
+
+// ADMIN DASHBOARD SUMMARY
+app.get(
+    "/api/admin/summary",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT
+                    (SELECT COUNT(*) FROM users WHERE role='customer') AS customers,
+                    (SELECT COUNT(*) FROM users WHERE role='barber') AS barbers,
+                    (SELECT COUNT(*) FROM barbers WHERE verification_status='pending') AS pending_barbers,
+                    (SELECT COUNT(*) FROM barbers WHERE verified=true) AS verified_barbers,
+                    (SELECT COUNT(*) FROM appointments) AS appointments,
+                    (SELECT COUNT(*) FROM appointments WHERE status='pending') AS pending_appointments
+            `);
+
+            res.json({
+                success: true,
+                summary: result.rows[0]
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not load admin summary"
+            });
+        }
+    }
+);
+
+// ADMIN: CUSTOMER LIST
+app.get(
+    "/api/admin/customers",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT id, name, mobile, is_active, created_at
+                FROM users
+                WHERE role='customer'
+                ORDER BY id DESC
+            `);
+
+            res.json({
+                success: true,
+                customers: result.rows
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not load customers"
+            });
+        }
+    }
+);
+
+// ADMIN: BARBER LIST
+app.get(
+    "/api/admin/barbers",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT
+                    b.id AS barber_id,
+                    b.user_id,
+                    b.shop_name,
+                    b.address,
+                    b.city,
+                    b.services,
+                    b.verified,
+                    b.verification_status,
+                    b.created_at,
+                    u.name,
+                    u.mobile,
+                    u.is_active
+                FROM barbers b
+                JOIN users u ON u.id=b.user_id
+                ORDER BY b.id DESC
+            `);
+
+            res.json({
+                success: true,
+                barbers: result.rows
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not load barbers"
+            });
+        }
+    }
+);
+
+// ADMIN: VERIFY OR REJECT BARBER
+app.patch(
+    "/api/admin/barbers/:id/verification",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const { status } = req.body;
+
+            if (!["verified", "rejected", "pending"].includes(status)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Status must be verified, rejected or pending"
+                });
+            }
+
+            const result = await pool.query(`
+                UPDATE barbers
+                SET verification_status=$1,
+                    verified=($1='verified')
+                WHERE id=$2
+                RETURNING *
+            `, [status, req.params.id]);
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Barber not found"
+                });
+            }
+
+            res.json({
+                success: true,
+                message: "Barber verification updated",
+                barber: result.rows[0]
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not update verification"
+            });
+        }
+    }
+);
+
+// ADMIN: BLOCK / UNBLOCK CUSTOMER OR BARBER
+app.patch(
+    "/api/admin/users/:id/status",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const { is_active } = req.body;
+
+            if (typeof is_active !== "boolean") {
+                return res.status(400).json({
+                    success: false,
+                    message: "is_active must be true or false"
+                });
+            }
+
+            const result = await pool.query(`
+                UPDATE users
+                SET is_active=$1
+                WHERE id=$2
+                AND role IN ('customer','barber')
+                RETURNING id, name, mobile, role, is_active
+            `, [is_active, req.params.id]);
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Customer or barber not found"
+                });
+            }
+
+            res.json({
+                success: true,
+                message: is_active ? "Account unblocked" : "Account blocked",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not update account"
+            });
+        }
+    }
+);
+
+// ADMIN: ALL APPOINTMENTS
+app.get(
+    "/api/admin/appointments",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT
+                    a.*,
+                    c.name AS customer_name,
+                    c.mobile AS customer_mobile,
+                    b.shop_name,
+                    b.city
+                FROM appointments a
+                JOIN users c ON c.id=a.customer_id
+                JOIN barbers b ON b.id=a.barber_id
+                ORDER BY a.created_at DESC
+                LIMIT 500
+            `);
+
+            res.json({
+                success: true,
+                appointments: result.rows
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                success: false,
+                message: "Could not load appointments"
+            });
+        }
+    }
+);
 
 // HEALTH CHECK
 app.get("/api/health", (req, res) => {
@@ -451,10 +946,12 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// HOME PAGE
 app.get("/", (req, res) => {
-    res.sendFile(require("path").join(__dirname, "public", "index.html"));
+    res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+// START SERVER
 const PORT = process.env.PORT || 3000;
 
 async function startServer() {
@@ -468,6 +965,7 @@ async function startServer() {
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
+
     } catch (error) {
         console.error("Server startup failed:", error);
         process.exit(1);
