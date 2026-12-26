@@ -492,63 +492,64 @@ document.getElementById("bookingForm").addEventListener(
   }
 );
 
+
 async function loadAppointments(){
 
-  const list=document.getElementById("appointmentList");
+  const list = document.getElementById("appointmentList");
 
   if(!checkLogin()) return;
 
-  list.innerHTML='<p class="empty">Loading appointments...</p>';
+  list.innerHTML = '<p class="empty">Loading appointments...</p>';
 
   try{
 
-    const response=await fetch(API+"/api/my-appointments",{
-      headers:authHeaders()
+    const response = await fetch(API + "/api/my-appointments", {
+      headers: authHeaders()
     });
 
-    const data=await response.json();
+    const data = await response.json();
 
     if(!response.ok || !data.success){
-      throw new Error(data.message||"Appointments load nahi ho paayi.");
+      throw new Error(data.message || "Appointments load nahi ho paayi.");
     }
 
-    if(!data.appointments || data.appointments.length===0){
-      list.innerHTML='<p class="empty">Abhi aapki koi appointment nahi hai.</p>';
+    if(!data.appointments || data.appointments.length === 0){
+      list.innerHTML = '<p class="empty">Abhi aapki koi appointment nahi hai.</p>';
       return;
     }
 
-    list.innerHTML="";
+    list.innerHTML = "";
 
     data.appointments.forEach(function(a){
 
-      const booking=document.createElement("div");
-      booking.className="booking";
+      const booking = document.createElement("div");
+      booking.className = "booking";
 
-      const heading=document.createElement("h3");
-      heading.textContent=a.shop_name||"Barber Shop";
+      const heading = document.createElement("h3");
+      heading.textContent = a.shop_name || "Barber Shop";
 
-      const city=document.createElement("p");
-      city.className="muted";
-      city.textContent="📍 "+(a.city||"");
+      const city = document.createElement("p");
+      city.className = "muted";
+      city.textContent = "📍 " + (a.city || "");
 
-      const service=document.createElement("p");
-      service.textContent="Service: "+(a.service||"");
+      const service = document.createElement("p");
+      service.textContent = "Service: " + (a.service || "");
 
-      const date=document.createElement("p");
+      const date = document.createElement("p");
       const dateValue = String(a.appointment_date || "").substring(0,10);
-const parts = dateValue.split("-");
-const formattedDate = parts.length === 3
-  ? parts[2] + "-" + parts[1] + "-" + parts[0]
-  : dateValue;
+      const parts = dateValue.split("-");
+      const formattedDate = parts.length === 3
+        ? parts[2] + "-" + parts[1] + "-" + parts[0]
+        : dateValue;
 
-date.textContent = "Date: " + formattedDate;
+      date.textContent = "Date: " + formattedDate;
 
-      const time=document.createElement("p");
-      time.textContent="Time: "+(a.appointment_time||"");
+      const time = document.createElement("p");
+      time.textContent = "Time: " + (a.appointment_time || "");
 
-      const status=document.createElement("span");
-      status.className="status";
-      status.textContent=(a.status||"pending").toUpperCase();
+      const status = document.createElement("span");
+      status.className = "status";
+      status.textContent = (a.status || "pending").toUpperCase();
 
       booking.append(
         heading,
@@ -559,43 +560,171 @@ date.textContent = "Date: " + formattedDate;
         status
       );
 
+      const reviewArea = document.createElement("div");
+      reviewArea.style.marginTop = "15px";
+      reviewArea.style.paddingTop = "12px";
+      reviewArea.style.borderTop = "1px solid #ddd";
+
+      const reviewTitle = document.createElement("h4");
+      reviewTitle.textContent = "Your Review";
+      reviewArea.appendChild(reviewTitle);
+
+      const hasReview = !!a.review_id;
+
+      if(hasReview){
+
+        const stars = document.createElement("p");
+        stars.textContent = "Rating: " + "⭐".repeat(Number(a.rating || 0));
+        reviewArea.appendChild(stars);
+
+        const feedback = document.createElement("p");
+        feedback.textContent = "Feedback: " + (a.feedback || "No feedback");
+        reviewArea.appendChild(feedback);
+
+      }else if(String(a.status).toLowerCase() !== "completed"){
+
+        const info = document.createElement("p");
+        info.textContent = "Appointment complete hone ke baad review de sakte hain.";
+        reviewArea.appendChild(info);
+
+      }
+
+      if(String(a.status).toLowerCase() === "completed"){
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = hasReview ? "Edit Review" : "Write Review";
+
+        const reviewForm = document.createElement("div");
+        reviewForm.style.display = "none";
+        reviewForm.style.marginTop = "12px";
+
+        const ratingLabel = document.createElement("label");
+        ratingLabel.textContent = "Rating (1 to 5 stars)";
+
+        const ratingSelect = document.createElement("select");
+        ratingSelect.style.display = "block";
+        ratingSelect.style.margin = "8px 0";
+        ratingSelect.style.padding = "10px";
+
+        for(let i = 1; i <= 5; i++){
+          const option = document.createElement("option");
+          option.value = i;
+          option.textContent = i + " Star" + (i > 1 ? "s" : "");
+          ratingSelect.appendChild(option);
+        }
+
+        const feedbackInput = document.createElement("textarea");
+        feedbackInput.placeholder = "Apna feedback likhiye...";
+        feedbackInput.value = hasReview ? (a.feedback || "") : "";
+        feedbackInput.style.display = "block";
+        feedbackInput.style.width = "100%";
+        feedbackInput.style.minHeight = "80px";
+        feedbackInput.style.margin = "8px 0";
+        feedbackInput.style.padding = "10px";
+
+        if(hasReview){
+          ratingSelect.value = a.rating || 5;
+        }
+
+        const saveButton = document.createElement("button");
+        saveButton.type = "button";
+        saveButton.textContent = hasReview ? "Update Review" : "Submit Review";
+
+        editButton.addEventListener("click", function(){
+          reviewForm.style.display =
+            reviewForm.style.display === "none" ? "block" : "none";
+        });
+
+        saveButton.addEventListener("click", async function(){
+
+          const rating = Number(ratingSelect.value);
+          const feedback = feedbackInput.value.trim();
+
+          if(rating < 1 || rating > 5){
+            alert("1 se 5 star tak rating select kijiye.");
+            return;
+          }
+
+          saveButton.disabled = true;
+          saveButton.textContent = "Saving...";
+
+          try{
+
+            const url = hasReview
+              ? API + "/api/reviews/" + a.review_id
+              : API + "/api/reviews";
+
+            const method = hasReview ? "PATCH" : "POST";
+
+            const body = hasReview
+              ? { rating: rating, feedback: feedback }
+              : {
+                  appointment_id: a.id,
+                  rating: rating,
+                  feedback: feedback
+                };
+
+            const saveResponse = await fetch(url, {
+              method: method,
+              headers: {
+                ...authHeaders(),
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify(body)
+            });
+
+            const saveData = await saveResponse.json();
+
+            if(!saveResponse.ok || !saveData.success){
+              throw new Error(saveData.message || "Review save nahi hua.");
+            }
+
+            alert(hasReview
+              ? "Review successfully update ho gaya!"
+              : "Review successfully submit ho gaya!"
+            );
+
+            await loadAppointments();
+
+          }catch(error){
+
+            alert(error.message);
+            saveButton.disabled = false;
+            saveButton.textContent = hasReview ? "Update Review" : "Submit Review";
+
+          }
+
+        });
+
+        reviewForm.append(
+          ratingLabel,
+          ratingSelect,
+          feedbackInput,
+          saveButton
+        );
+
+        reviewArea.append(
+          editButton,
+          reviewForm
+        );
+
+      }
+
+      booking.appendChild(reviewArea);
       list.appendChild(booking);
 
     });
 
   }catch(error){
 
-    list.innerHTML="";
+    list.innerHTML = "";
 
-    const p=document.createElement("p");
-    p.className="empty";
-    p.textContent=error.message;
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = error.message;
 
     list.appendChild(p);
 
   }
 }
-
-const today=new Date();
-
-const localToday=new Date(
-  today.getTime()-today.getTimezoneOffset()*60000
-).toISOString().split("T")[0];
-
-document.getElementById("appointmentDate").min=localToday;
-
-if(getToken()){
-  loadBarbers();
-  loadAppointments();
-}else{
-  document.getElementById("barberList").innerHTML=
-    '<p class="empty">Barber search kar sakte hain. Booking ke liye customer login zaroori hai.</p>';
-
-  document.getElementById("appointmentList").innerHTML=
-    '<p class="empty">Appointments dekhne ke liye login kijiye.</p>';
-}
-
-</script>
-
-</body>
-</html>
