@@ -8,99 +8,26 @@
 
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;
-  font-family:Arial,sans-serif;
-  background:#f4f6fa;
-  color:#202938;
-}
-header{
-  background:#101c35;
-  color:white;
-  padding:18px 5%;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:12px;
-  flex-wrap:wrap;
-}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f6fa;color:#202938}
+header{background:#101c35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header h2{margin:0;color:#f5bd4f}
-button{
-  border:0;
-  border-radius:8px;
-  padding:12px 18px;
-  background:#e9a92e;
-  color:#172033;
-  font-weight:bold;
-  cursor:pointer;
-}
+button{border:0;border-radius:8px;padding:12px 18px;background:#e9a92e;color:#172033;font-weight:bold;cursor:pointer}
 button:hover{background:#f5bd4f}
 button:disabled{opacity:.5;cursor:not-allowed}
 main{max-width:1100px;margin:25px auto;padding:0 15px}
-.welcome{
-  background:linear-gradient(120deg,#142747,#245b70);
-  color:white;
-  padding:25px;
-  border-radius:14px;
-  margin-bottom:22px;
-}
-.panel{
-  background:white;
-  padding:20px;
-  border-radius:13px;
-  margin-bottom:22px;
-  box-shadow:0 3px 14px #0000000b;
-}
-input,select{
-  width:100%;
-  padding:13px;
-  border:1px solid #d5dbe5;
-  border-radius:8px;
-  margin:7px 0 14px;
-  font-size:15px;
-  background:white;
-}
+.welcome{background:linear-gradient(120deg,#142747,#245b70);color:white;padding:25px;border-radius:14px;margin-bottom:22px}
+.panel{background:white;padding:20px;border-radius:13px;margin-bottom:22px;box-shadow:0 3px 14px #0000000b}
+input,select,textarea{width:100%;padding:13px;border:1px solid #d5dbe5;border-radius:8px;margin:7px 0 14px;font-size:15px;background:white}
 label{font-weight:bold;font-size:14px}
-.searchrow{
-  display:grid;
-  grid-template-columns:1fr auto;
-  gap:10px;
-  align-items:end;
-}
-.barbers{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
-  gap:15px;
-  margin-top:18px;
-}
-.barber{
-  border:1px solid #e2e6ed;
-  border-radius:12px;
-  padding:18px;
-  background:#fff;
-}
+.searchrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.barbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:15px;margin-top:18px}
+.barber{border:1px solid #e2e6ed;border-radius:12px;padding:18px;background:#fff}
 .barber h3{margin:0 0 8px;color:#142747}
 .muted{color:#667085;font-size:14px;line-height:1.6}
-.status{
-  display:inline-block;
-  padding:6px 10px;
-  border-radius:20px;
-  background:#fff2d8;
-  color:#805400;
-  font-size:12px;
-  font-weight:bold;
-}
-.booking{
-  border-bottom:1px solid #e8ebf0;
-  padding:15px 0;
-}
+.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#fff2d8;color:#805400;font-size:12px;font-weight:bold}
+.booking{border-bottom:1px solid #e8ebf0;padding:15px 0}
 .booking:last-child{border:0}
-.msg{
-  padding:13px;
-  border-radius:8px;
-  margin:12px 0;
-  display:none;
-}
+.msg{padding:13px;border-radius:8px;margin:12px 0;display:none}
 .error{background:#ffe8e8;color:#a32020}
 .success{background:#e5f8ed;color:#176b3a}
 .empty{color:#667085;padding:15px 0}
@@ -108,10 +35,10 @@ label{font-weight:bold;font-size:14px}
 .form-actions{display:flex;gap:10px;flex-wrap:wrap}
 .secondary{background:#e5e7eb;color:#202938}
 @media(max-width:600px){
-  .searchrow{grid-template-columns:1fr}
-  .searchrow button{width:100%}
-  header{padding:15px}
-  .form-actions button{width:100%}
+.searchrow{grid-template-columns:1fr}
+.searchrow button{width:100%}
+header{padding:15px}
+.form-actions button{width:100%}
 }
 </style>
 </head>
@@ -119,612 +46,491 @@ label{font-weight:bold;font-size:14px}
 <body>
 
 <header>
-  <h2>✂ YOUR BARBER</h2>
-  <button onclick="logout()">Logout</button>
+<h2>✂ YOUR BARBER</h2>
+<button type="button" onclick="logout()">Logout</button>
 </header>
 
 <main>
 
 <section class="welcome">
-  <h2>Welcome to YOUR BARBER!</h2>
-  <p>Apne area mein best barber dhoondhiye aur appointment book kijiye.</p>
-  <p>Find Your Barber. Book Your Style.</p>
+<h2>Welcome to YOUR BARBER!</h2>
+<p>Apne area mein best barber dhoondhiye aur appointment book kijiye.</p>
+<p>Find Your Barber. Book Your Style.</p>
 </section>
 
 <div id="message" class="msg"></div>
 
-
 <section class="panel">
-  <h2>Find Your Barber</h2>
-  <p class="muted">
-    Shop name, mohalla, road, area, city ya address ke kisi bhi shabd se barber khojiye.
-  </p>
+<h2>Find Your Barber</h2>
+<p class="muted">Shop name, mohalla, road, area, city ya address ke kisi bhi shabd se barber khojiye.</p>
 
-  <div class="searchrow">
-    <div>
-      <label for="city">Search by Name, Area or Full Address</label>
-      <input
-        id="city"
-        type="text"
-        placeholder="Jaise: Gomti Nagar, Hazratganj, Aliganj, Lucknow..."
-      >
-    </div>
-    <button onclick="loadBarbers()">Search Barber</button>
-  </div>
+<div class="searchrow">
+<div>
+<label for="city">Search by Name, Area or Full Address</label>
+<input id="city" type="text" placeholder="Jaise: Gomti Nagar, Hazratganj, Aliganj, Lucknow...">
+</div>
+<button type="button" onclick="loadBarbers()">Search Barber</button>
+</div>
 
-  <div id="barberList" class="barbers">
-    <p class="empty">Barber list load ho rahi hai...</p>
-  </div>
-</section>
-
-  <h2>Find Your Barber</h2>
-  <p class="muted">Apne city ka naam likhkar verified barber shops dekhiye.</p>
-
-  <div class="searchrow">
-    <div>
-      <label for="city">City / Area</label>
-      <input id="city" placeholder="Jaise: Lucknow">
-    </div>
-    <button onclick="loadBarbers()">Search Barber</button>
-  </div>
-
-  <div id="barberList" class="barbers">
-    <p class="empty">Barber list load ho rahi hai...</p>
-  </div>
+<div id="barberList" class="barbers">
+<p class="empty">Barber list load ho rahi hai...</p>
+</div>
 </section>
 
 <section class="panel hidden" id="bookingPanel">
-  <h2>✂ Book Appointment</h2>
-  <p id="selectedShop" class="muted"></p>
+<h2>✂ Book Appointment</h2>
+<p id="selectedShop" class="muted"></p>
 
-  <form id="bookingForm">
+<form id="bookingForm">
+<input type="hidden" id="barberId">
 
-    <input type="hidden" id="barberId">
+<label for="service">Select Service</label>
+<select id="service" required>
+<option value="">Select service</option>
+</select>
 
-    <label for="service">Select Service</label>
-    <select id="service" required>
-      <option value="">Select service</option>
-    </select>
+<label for="appointmentDate">Appointment Date</label>
+<input type="date" id="appointmentDate" required>
 
-    <label for="appointmentDate">Appointment Date</label>
-    <input type="date" id="appointmentDate" required>
+<label for="appointmentTime">Appointment Time</label>
+<input type="time" id="appointmentTime" required>
 
-    <label for="appointmentTime">Appointment Time</label>
-    <input type="time" id="appointmentTime" required>
-
-    <div class="form-actions">
-      <button type="submit" id="bookButton">Book Appointment</button>
-      <button type="button" class="secondary" onclick="closeBooking()">Cancel</button>
-    </div>
-
-  </form>
+<div class="form-actions">
+<button type="submit" id="bookButton">Book Appointment</button>
+<button type="button" class="secondary" onclick="closeBooking()">Cancel</button>
+</div>
+</form>
 </section>
 
 <section class="panel">
-  <h2>My Appointments</h2>
-  <button onclick="loadAppointments()">Refresh Bookings</button>
-
-  <div id="appointmentList">
-    <p class="empty">Aapki bookings load ho rahi hain...</p>
-  </div>
+<h2>My Appointments</h2>
+<button type="button" onclick="loadAppointments()">Refresh Bookings</button>
+<div id="appointmentList">
+<p class="empty">Aapki bookings load ho rahi hain...</p>
+</div>
 </section>
 
 </main>
 
 <script>
-
 const API = "";
 
 function getToken(){
-  return sessionStorage.getItem("yourBarberToken")
-    || localStorage.getItem("yourBarberToken")
-    || sessionStorage.getItem("token")
-    || localStorage.getItem("token")
-    || sessionStorage.getItem("authToken")
-    || localStorage.getItem("authToken")
-    || "";
+return sessionStorage.getItem("yourBarberToken")
+|| localStorage.getItem("yourBarberToken")
+|| sessionStorage.getItem("token")
+|| localStorage.getItem("token")
+|| sessionStorage.getItem("authToken")
+|| localStorage.getItem("authToken")
+|| "";
 }
 
 function authHeaders(){
-  return {
-    "Content-Type":"application/json",
-    "Authorization":"Bearer "+getToken()
-  };
+return {
+"Content-Type":"application/json",
+"Authorization":"Bearer "+getToken()
+};
 }
 
 function showMessage(text,type="error"){
-  const box=document.getElementById("message");
-  box.textContent=text;
-  box.className="msg "+type;
-  box.style.display="block";
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-
-function escapeHTML(value){
-  return String(value??"").replace(/[&<>"']/g,function(c){
-    return {
-      "&":"&amp;",
-      "<":"&lt;",
-      ">":"&gt;",
-      '"':"&quot;",
-      "'":"&#039;"
-    }[c];
-  });
+const box=document.getElementById("message");
+box.textContent=text;
+box.className="msg "+type;
+box.style.display="block";
+window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function checkLogin(){
-  if(!getToken()){
-    showMessage("Please login first. Customer login kijiye.");
-    setTimeout(function(){
-      window.location.href="/";
-    },1800);
-    return false;
-  }
-  return true;
+if(!getToken()){
+showMessage("Please login first. Customer login kijiye.");
+setTimeout(function(){
+window.location.href="/";
+},1800);
+return false;
+}
+return true;
 }
 
 function logout(){
-  [
-    "yourBarberToken",
-    "yourBarberUser",
-    "token",
-    "authToken",
-    "customerToken"
-  ].forEach(function(k){
-    localStorage.removeItem(k);
-    sessionStorage.removeItem(k);
-  });
+[
+"yourBarberToken",
+"yourBarberUser",
+"token",
+"authToken",
+"customerToken"
+].forEach(function(k){
+localStorage.removeItem(k);
+sessionStorage.removeItem(k);
+});
 
-  window.location.href="/";
+window.location.href="/";
 }
 
 function getServices(value){
-  try{
-    if(Array.isArray(value)) return value;
-
-    if(typeof value==="string"){
-      const parsed=JSON.parse(value||"[]");
-      return Array.isArray(parsed)?parsed:[];
-    }
-  }catch(e){}
-
-  return [];
+try{
+if(Array.isArray(value)) return value;
+if(typeof value==="string"){
+const parsed=JSON.parse(value||"[]");
+return Array.isArray(parsed)?parsed:[];
+}
+}catch(e){}
+return [];
 }
 
 async function loadBarbers(){
+const city=document.getElementById("city").value.trim();
+const list=document.getElementById("barberList");
 
-  const city=document.getElementById("city").value.trim();
-  const list=document.getElementById("barberList");
+list.innerHTML='<p class="empty">Searching barbers...</p>';
 
-  list.innerHTML='<p class="empty">Searching barbers...</p>';
+try{
+const response=await fetch(
+API+"/api/barbers?search="+encodeURIComponent(city)
+);
 
-  try{
+const data=await response.json();
 
-    const response=await fetch(
-      API+"API+"/api/barbers?search="+encodeURIComponent(city)"+encodeURIComponent(city)
-    );
+if(!response.ok || !data.success){
+throw new Error(data.message||"Barbers load nahi ho paaye.");
+}
 
-    const data=await response.json();
+if(!data.barbers || data.barbers.length===0){
+list.innerHTML='<p class="empty">Is search mein koi verified barber nahi mila.</p>';
+return;
+}
 
-    if(!response.ok || !data.success){
-      throw new Error(data.message||"Barbers load nahi ho paaye.");
-    }
+list.innerHTML="";
 
-    if(!data.barbers || data.barbers.length===0){
-      list.innerHTML='<p class="empty">Is city mein koi verified barber nahi mila.</p>';
-      return;
-    }
+data.barbers.forEach(function(b){
+const services=getServices(b.services);
 
-    list.innerHTML="";
+const card=document.createElement("div");
+card.className="barber";
 
-    data.barbers.forEach(function(b){
+const heading=document.createElement("h3");
+heading.textContent=b.shop_name||"Barber Shop";
 
-      const services=getServices(b.services);
+const address=document.createElement("p");
+address.className="muted";
+address.textContent="📍 "+(b.address||"")+", "+(b.city||"");
 
-      const card=document.createElement("div");
-      card.className="barber";
+const serviceInfo=document.createElement("p");
+serviceInfo.className="muted";
 
-      const heading=document.createElement("h3");
-      heading.textContent=b.shop_name||"Barber Shop";
+const serviceNames=services.map(function(s){
+return typeof s==="string"?s:(s.name||s.service||"");
+}).filter(Boolean);
 
-      const address=document.createElement("p");
-      address.className="muted";
-      address.textContent="📍 "+(b.address||"")+", "+(b.city||"");
+serviceInfo.textContent="✂ Services: "+
+(serviceNames.length?serviceNames.join(", "):"General Haircut");
 
-      const serviceInfo=document.createElement("p");
-      serviceInfo.className="muted";
+const verified=document.createElement("p");
+verified.innerHTML='<span class="status">✓ Verified Barber</span>';
 
-      const serviceNames=services.map(function(s){
-        return typeof s==="string" ? s : (s.name||s.service||"");
-      }).filter(Boolean);
+const button=document.createElement("button");
+button.type="button";
+button.textContent="Book Appointment";
 
-      serviceInfo.textContent="✂ Services: "+
-        (serviceNames.length?serviceNames.join(", "):"General Haircut");
+button.addEventListener("click",function(){
+selectBarber(b.id,b.shop_name||"Barber Shop",services);
+});
 
-      const verified=document.createElement("p");
-      verified.innerHTML='<span class="status">✓ Verified Barber</span>';
+card.append(heading,verified,address,serviceInfo,button);
+list.appendChild(card);
+});
 
-      const button=document.createElement("button");
-      button.type="button";
-      button.textContent="Book Appointment";
-
-      button.addEventListener("click",function(){
-        selectBarber(b.id,b.shop_name||"Barber Shop",services);
-      });
-
-      card.appendChild(heading);
-      card.appendChild(verified);
-      card.appendChild(address);
-      card.appendChild(serviceInfo);
-      card.appendChild(button);
-
-      list.appendChild(card);
-
-    });
-
-  }catch(error){
-    list.innerHTML="";
-    const p=document.createElement("p");
-    p.className="empty";
-    p.textContent=error.message;
-    list.appendChild(p);
-  }
+}catch(error){
+list.innerHTML="";
+const p=document.createElement("p");
+p.className="empty";
+p.textContent=error.message;
+list.appendChild(p);
+}
 }
 
 function selectBarber(id,name,services){
+if(!checkLogin()) return;
 
-  if(!checkLogin()) return;
+document.getElementById("barberId").value=id;
+document.getElementById("selectedShop").textContent="Selected Shop: "+name;
 
-  document.getElementById("barberId").value=id;
-  document.getElementById("selectedShop").textContent=
-    "Selected Shop: "+name;
+const select=document.getElementById("service");
+select.innerHTML='<option value="">Select service</option>';
 
-  const select=document.getElementById("service");
+services.forEach(function(s){
+const value=typeof s==="string"?s:(s.name||s.service||"");
+if(!value) return;
 
-  select.innerHTML='<option value="">Select service</option>';
+const option=document.createElement("option");
+option.value=value;
+option.textContent=value;
+select.appendChild(option);
+});
 
-  services.forEach(function(s){
+if(select.options.length===1){
+const option=document.createElement("option");
+option.value="General Haircut";
+option.textContent="General Haircut";
+select.appendChild(option);
+}
 
-    const value=typeof s==="string"
-      ? s
-      : (s.name||s.service||"");
+const panel=document.getElementById("bookingPanel");
+panel.classList.remove("hidden");
+panel.scrollIntoView({behavior:"smooth",block:"start"});
 
-    if(!value) return;
-
-    const option=document.createElement("option");
-    option.value=value;
-    option.textContent=value;
-
-    select.appendChild(option);
-
-  });
-
-  if(select.options.length===1){
-    const option=document.createElement("option");
-    option.value="General Haircut";
-    option.textContent="General Haircut";
-    select.appendChild(option);
-  }
-
-  const panel=document.getElementById("bookingPanel");
-
-  panel.classList.remove("hidden");
-  panel.scrollIntoView({behavior:"smooth",block:"start"});
-
-  showMessage("Barber select ho gaya. Ab date, time aur service choose kijiye.","success");
+showMessage("Barber select ho gaya. Ab date, time aur service choose kijiye.","success");
 }
 
 function closeBooking(){
-  document.getElementById("bookingPanel").classList.add("hidden");
+document.getElementById("bookingPanel").classList.add("hidden");
 }
 
-document.getElementById("bookingForm").addEventListener(
-  "submit",
-  async function(e){
+document.getElementById("bookingForm").addEventListener("submit",async function(e){
+e.preventDefault();
 
-    e.preventDefault();
+if(!checkLogin()) return;
 
-    if(!checkLogin()) return;
+const button=document.getElementById("bookButton");
 
-    const button=document.getElementById("bookButton");
+const payload={
+barber_id:document.getElementById("barberId").value,
+service:document.getElementById("service").value,
+appointment_date:document.getElementById("appointmentDate").value,
+appointment_time:document.getElementById("appointmentTime").value
+};
 
-    const payload={
-      barber_id:document.getElementById("barberId").value,
-      service:document.getElementById("service").value,
-      appointment_date:document.getElementById("appointmentDate").value,
-      appointment_time:document.getElementById("appointmentTime").value
-    };
+if(!payload.barber_id||!payload.service||!payload.appointment_date||!payload.appointment_time){
+showMessage("Please sabhi details bhariye.");
+return;
+}
 
-    if(!payload.barber_id || !payload.service ||
-       !payload.appointment_date || !payload.appointment_time){
+const selectedDate=new Date(payload.appointment_date+"T00:00:00");
+const today=new Date();
+today.setHours(0,0,0,0);
 
-      showMessage("Please sabhi details bhariye.");
-      return;
-    }
+if(selectedDate<today){
+showMessage("Past date par appointment book nahi kar sakte.");
+return;
+}
 
-    const selectedDate=new Date(payload.appointment_date+"T00:00:00");
-    const today=new Date();
-    today.setHours(0,0,0,0);
+button.disabled=true;
+button.textContent="Sending Request...";
 
-    if(selectedDate<today){
-      showMessage("Past date par appointment book nahi kar sakte.");
-      return;
-    }
+try{
+const response=await fetch(API+"/api/appointments",{
+method:"POST",
+headers:authHeaders(),
+body:JSON.stringify(payload)
+});
 
-    button.disabled=true;
-    button.textContent="Sending Request...";
+const data=await response.json();
 
-    try{
+if(!response.ok||!data.success){
+throw new Error(data.message||"Booking nahi ho paayi.");
+}
 
-      const response=await fetch(API+"/api/appointments",{
-        method:"POST",
-        headers:authHeaders(),
-        body:JSON.stringify(payload)
-      });
+showMessage("Appointment request successfully barber ko bhej di gayi hai!","success");
 
-      const data=await response.json();
+this.reset();
+closeBooking();
+await loadAppointments();
 
-      if(!response.ok || !data.success){
-        throw new Error(data.message||"Booking nahi ho paayi.");
-      }
-
-      showMessage(
-        "Appointment request successfully barber ko bhej di gayi hai!",
-        "success"
-      );
-
-      this.reset();
-      closeBooking();
-
-      await loadAppointments();
-
-    }catch(error){
-
-      showMessage(error.message);
-
-    }finally{
-
-      button.disabled=false;
-      button.textContent="Book Appointment";
-
-    }
-
-  }
-);
-
+}catch(error){
+showMessage(error.message);
+}finally{
+button.disabled=false;
+button.textContent="Book Appointment";
+}
+});
 
 async function loadAppointments(){
+const list=document.getElementById("appointmentList");
 
-  const list = document.getElementById("appointmentList");
+if(!checkLogin()) return;
 
-  if(!checkLogin()) return;
+list.innerHTML='<p class="empty">Loading appointments...</p>';
 
-  list.innerHTML = '<p class="empty">Loading appointments...</p>';
+try{
+const response=await fetch(API+"/api/my-appointments",{
+headers:authHeaders()
+});
 
-  try{
+const data=await response.json();
 
-    const response = await fetch(API + "/api/my-appointments", {
-      headers: authHeaders()
-    });
-
-    const data = await response.json();
-
-    if(!response.ok || !data.success){
-      throw new Error(data.message || "Appointments load nahi ho paayi.");
-    }
-
-    if(!data.appointments || data.appointments.length === 0){
-      list.innerHTML = '<p class="empty">Abhi aapki koi appointment nahi hai.</p>';
-      return;
-    }
-
-    list.innerHTML = "";
-
-    data.appointments.forEach(function(a){
-
-      const booking = document.createElement("div");
-      booking.className = "booking";
-
-      const heading = document.createElement("h3");
-      heading.textContent = a.shop_name || "Barber Shop";
-
-      const city = document.createElement("p");
-      city.className = "muted";
-      city.textContent = "📍 " + (a.city || "");
-
-      const service = document.createElement("p");
-      service.textContent = "Service: " + (a.service || "");
-
-      const date = document.createElement("p");
-      const dateValue = String(a.appointment_date || "").substring(0,10);
-      const parts = dateValue.split("-");
-      const formattedDate = parts.length === 3
-        ? parts[2] + "-" + parts[1] + "-" + parts[0]
-        : dateValue;
-
-      date.textContent = "Date: " + formattedDate;
-
-      const time = document.createElement("p");
-      time.textContent = "Time: " + (a.appointment_time || "");
-
-      const status = document.createElement("span");
-      status.className = "status";
-      status.textContent = (a.status || "pending").toUpperCase();
-
-      booking.append(
-        heading,
-        city,
-        service,
-        date,
-        time,
-        status
-      );
-
-      const reviewArea = document.createElement("div");
-      reviewArea.style.marginTop = "15px";
-      reviewArea.style.paddingTop = "12px";
-      reviewArea.style.borderTop = "1px solid #ddd";
-
-      const reviewTitle = document.createElement("h4");
-      reviewTitle.textContent = "Your Review";
-      reviewArea.appendChild(reviewTitle);
-
-      const hasReview = !!a.review_id;
-
-      if(hasReview){
-
-        const stars = document.createElement("p");
-        stars.textContent = "Rating: " + "⭐".repeat(Number(a.rating || 0));
-        reviewArea.appendChild(stars);
-
-        const feedback = document.createElement("p");
-        feedback.textContent = "Feedback: " + (a.feedback || "No feedback");
-        reviewArea.appendChild(feedback);
-
-      }else if(String(a.status).toLowerCase() !== "completed"){
-
-        const info = document.createElement("p");
-        info.textContent = "Appointment complete hone ke baad review de sakte hain.";
-        reviewArea.appendChild(info);
-
-      }
-
-      if(String(a.status).toLowerCase() === "completed"){
-
-        const editButton = document.createElement("button");
-        editButton.type = "button";
-        editButton.textContent = hasReview ? "Edit Review" : "Write Review";
-
-        const reviewForm = document.createElement("div");
-        reviewForm.style.display = "none";
-        reviewForm.style.marginTop = "12px";
-
-        const ratingLabel = document.createElement("label");
-        ratingLabel.textContent = "Rating (1 to 5 stars)";
-
-        const ratingSelect = document.createElement("select");
-        ratingSelect.style.display = "block";
-        ratingSelect.style.margin = "8px 0";
-        ratingSelect.style.padding = "10px";
-
-        for(let i = 1; i <= 5; i++){
-          const option = document.createElement("option");
-          option.value = i;
-          option.textContent = i + " Star" + (i > 1 ? "s" : "");
-          ratingSelect.appendChild(option);
-        }
-
-        const feedbackInput = document.createElement("textarea");
-        feedbackInput.placeholder = "Apna feedback likhiye...";
-        feedbackInput.value = hasReview ? (a.feedback || "") : "";
-        feedbackInput.style.display = "block";
-        feedbackInput.style.width = "100%";
-        feedbackInput.style.minHeight = "80px";
-        feedbackInput.style.margin = "8px 0";
-        feedbackInput.style.padding = "10px";
-
-        if(hasReview){
-          ratingSelect.value = a.rating || 5;
-        }
-
-        const saveButton = document.createElement("button");
-        saveButton.type = "button";
-        saveButton.textContent = hasReview ? "Update Review" : "Submit Review";
-
-        editButton.addEventListener("click", function(){
-          reviewForm.style.display =
-            reviewForm.style.display === "none" ? "block" : "none";
-        });
-
-        saveButton.addEventListener("click", async function(){
-
-          const rating = Number(ratingSelect.value);
-          const feedback = feedbackInput.value.trim();
-
-          if(rating < 1 || rating > 5){
-            alert("1 se 5 star tak rating select kijiye.");
-            return;
-          }
-
-          saveButton.disabled = true;
-          saveButton.textContent = "Saving...";
-
-          try{
-
-            const url = hasReview
-              ? API + "/api/reviews/" + a.review_id
-              : API + "/api/reviews";
-
-            const method = hasReview ? "PATCH" : "POST";
-
-            const body = hasReview
-              ? { rating: rating, feedback: feedback }
-              : {
-                  appointment_id: a.id,
-                  rating: rating,
-                  feedback: feedback
-                };
-
-            const saveResponse = await fetch(url, {
-              method: method,
-              headers: {
-                ...authHeaders(),
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify(body)
-            });
-
-            const saveData = await saveResponse.json();
-
-            if(!saveResponse.ok || !saveData.success){
-              throw new Error(saveData.message || "Review save nahi hua.");
-            }
-
-            alert(hasReview
-              ? "Review successfully update ho gaya!"
-              : "Review successfully submit ho gaya!"
-            );
-
-            await loadAppointments();
-
-          }catch(error){
-
-            alert(error.message);
-            saveButton.disabled = false;
-            saveButton.textContent = hasReview ? "Update Review" : "Submit Review";
-
-          }
-
-        });
-
-        reviewForm.append(
-          ratingLabel,
-          ratingSelect,
-          feedbackInput,
-          saveButton
-        );
-
-        reviewArea.append(
-          editButton,
-          reviewForm
-        );
-
-      }
-
-      booking.appendChild(reviewArea);
-      list.appendChild(booking);
-
-    });
-
-  }catch(error){
-
-    list.innerHTML = "";
-
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = error.message;
-
-    list.appendChild(p);
-
-  }
+if(!response.ok||!data.success){
+throw new Error(data.message||"Appointments load nahi ho paayi.");
 }
+
+if(!data.appointments||data.appointments.length===0){
+list.innerHTML='<p class="empty">Abhi aapki koi appointment nahi hai.</p>';
+return;
+}
+
+list.innerHTML="";
+
+data.appointments.forEach(function(a){
+const booking=document.createElement("div");
+booking.className="booking";
+
+const heading=document.createElement("h3");
+heading.textContent=a.shop_name||"Barber Shop";
+
+const city=document.createElement("p");
+city.className="muted";
+city.textContent="📍 "+(a.city||"");
+
+const service=document.createElement("p");
+service.textContent="Service: "+(a.service||"");
+
+const date=document.createElement("p");
+const dateValue=String(a.appointment_date||"").substring(0,10);
+const parts=dateValue.split("-");
+const formattedDate=parts.length===3?parts[2]+"-"+parts[1]+"-"+parts[0]:dateValue;
+date.textContent="Date: "+formattedDate;
+
+const time=document.createElement("p");
+time.textContent="Time: "+(a.appointment_time||"");
+
+const status=document.createElement("span");
+status.className="status";
+status.textContent=(a.status||"pending").toUpperCase();
+
+booking.append(heading,city,service,date,time,status);
+
+const reviewArea=document.createElement("div");
+reviewArea.style.marginTop="15px";
+reviewArea.style.paddingTop="12px";
+reviewArea.style.borderTop="1px solid #ddd";
+
+const reviewTitle=document.createElement("h4");
+reviewTitle.textContent="Your Review";
+reviewArea.appendChild(reviewTitle);
+
+const hasReview=!!a.review_id;
+
+if(hasReview){
+const stars=document.createElement("p");
+stars.textContent="Rating: "+"⭐".repeat(Number(a.rating||0));
+reviewArea.appendChild(stars);
+
+const feedback=document.createElement("p");
+feedback.textContent="Feedback: "+(a.feedback||"No feedback");
+reviewArea.appendChild(feedback);
+}else if(String(a.status).toLowerCase()!=="completed"){
+const info=document.createElement("p");
+info.textContent="Appointment complete hone ke baad review de sakte hain.";
+reviewArea.appendChild(info);
+}
+
+if(String(a.status).toLowerCase()==="completed"){
+const editButton=document.createElement("button");
+editButton.type="button";
+editButton.textContent=hasReview?"Edit Review":"Write Review";
+
+const reviewForm=document.createElement("div");
+reviewForm.style.display="none";
+reviewForm.style.marginTop="12px";
+
+const ratingLabel=document.createElement("label");
+ratingLabel.textContent="Rating (1 to 5 stars)";
+
+const ratingSelect=document.createElement("select");
+ratingSelect.style.display="block";
+ratingSelect.style.margin="8px 0";
+ratingSelect.style.padding="10px";
+
+for(let i=1;i<=5;i++){
+const option=document.createElement("option");
+option.value=i;
+option.textContent=i+" Star"+(i>1?"s":"");
+ratingSelect.appendChild(option);
+}
+
+const feedbackInput=document.createElement("textarea");
+feedbackInput.placeholder="Apna feedback likhiye...";
+feedbackInput.value=hasReview?(a.feedback||""):"";
+feedbackInput.style.display="block";
+feedbackInput.style.width="100%";
+feedbackInput.style.minHeight="80px";
+feedbackInput.style.margin="8px 0";
+feedbackInput.style.padding="10px";
+
+if(hasReview) ratingSelect.value=a.rating||5;
+
+const saveButton=document.createElement("button");
+saveButton.type="button";
+saveButton.textContent=hasReview?"Update Review":"Submit Review";
+
+editButton.addEventListener("click",function(){
+reviewForm.style.display=reviewForm.style.display==="none"?"block":"none";
+});
+
+saveButton.addEventListener("click",async function(){
+const rating=Number(ratingSelect.value);
+const feedback=feedbackInput.value.trim();
+
+if(rating<1||rating>5){
+alert("1 se 5 star tak rating select kijiye.");
+return;
+}
+
+saveButton.disabled=true;
+saveButton.textContent="Saving...";
+
+try{
+const url=hasReview?API+"/api/reviews/"+a.review_id:API+"/api/reviews";
+const method=hasReview?"PATCH":"POST";
+
+const body=hasReview
+?{rating:rating,feedback:feedback}
+:{appointment_id:a.id,rating:rating,feedback:feedback};
+
+const saveResponse=await fetch(url,{
+method:method,
+headers:authHeaders(),
+body:JSON.stringify(body)
+});
+
+const saveData=await saveResponse.json();
+
+if(!saveResponse.ok||!saveData.success){
+throw new Error(saveData.message||"Review save nahi hua.");
+}
+
+alert(hasReview?"Review successfully update ho gaya!":"Review successfully submit ho gaya!");
+await loadAppointments();
+
+}catch(error){
+alert(error.message);
+saveButton.disabled=false;
+saveButton.textContent=hasReview?"Update Review":"Submit Review";
+}
+});
+
+reviewForm.append(ratingLabel,ratingSelect,feedbackInput,saveButton);
+reviewArea.append(editButton,reviewForm);
+}
+
+booking.appendChild(reviewArea);
+list.appendChild(booking);
+});
+
+}catch(error){
+list.innerHTML="";
+const p=document.createElement("p");
+p.className="empty";
+p.textContent=error.message;
+list.appendChild(p);
+}
+}
+
+document.addEventListener("DOMContentLoaded",function(){
+if(checkLogin()){
+loadBarbers();
+loadAppointments();
+}
+});
+</script>
+
+</body>
+</html>
