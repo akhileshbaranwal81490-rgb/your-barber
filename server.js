@@ -828,12 +828,15 @@ app.patch(
             }
 
             const result = await pool.query(`
-                UPDATE barbers
-                SET verification_status=$1,
-                    verified=($1='verified')
-                WHERE id=$2
-                RETURNING *
-            `, [status, req.params.id]);
+    UPDATE barbers
+    SET verification_status=$1,
+        verified=CASE
+            WHEN $1::text = 'verified' THEN TRUE
+            ELSE FALSE
+        END
+    WHERE id=$2
+    RETURNING *
+`, [status, req.params.id]);
 
             if (!result.rows.length) {
                 return res.status(404).json({
