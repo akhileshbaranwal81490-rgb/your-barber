@@ -206,7 +206,15 @@ const services=getServices(b.services);
 
 const card=document.createElement("div");
 card.className="barber";
+const photo=document.createElement("img");
 
+photo.src=b.shop_photo||"https://placehold.co/400x250?text=Barber+Shop";
+photo.alt="Shop Photo";
+photo.style.width="100%";
+photo.style.height="190px";
+photo.style.objectFit="cover";
+photo.style.borderRadius="12px";
+photo.style.marginBottom="12px";
 const heading=document.createElement("h3");
 heading.textContent=b.shop_name||"Barber Shop";
 
@@ -235,7 +243,16 @@ button.addEventListener("click",function(){
 selectBarber(b.id,b.shop_name||"Barber Shop",services);
 });
 
-card.append(heading,verified,address,serviceInfo,button);
+const owner=document.createElement("p");
+owner.className="muted";
+owner.textContent="Owner: "+(b.name||"");
+
+const rating=document.createElement("p");
+rating.className="muted";
+rating.textContent="⭐ "+(Number(b.average_rating||0).toFixed(1))+
+" ("+(b.total_reviews||0)+" Reviews)";
+
+card.append(photo,heading,owner,verified,address,serviceInfo,rating,button);
 list.appendChild(card);
 });
 
