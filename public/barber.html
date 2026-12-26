@@ -367,13 +367,13 @@ document.getElementById("profilePhoto").addEventListener("change", function(){
     reader.readAsDataURL(file);
 
 });
-  async function loadShopProfile(){
+ async function loadShopProfile(){
 
     if(!checkLogin()) return;
 
     try{
 
-        const response = await fetch("/api/barbers?search=", {
+        const response = await fetch("/api/barber/profile", {
             headers: authHeaders()
         });
 
@@ -382,6 +382,40 @@ document.getElementById("profilePhoto").addEventListener("change", function(){
         if(!response.ok || !data.success){
             throw new Error(data.message || "Profile load nahi hui");
         }
+
+        const profile = data.barber;
+
+        document.getElementById("profileShopName").value =
+            profile.shop_name || "";
+
+        document.getElementById("profileAddress").value =
+            profile.address || "";
+
+        document.getElementById("profileCity").value =
+            profile.city || "";
+
+        const services = Array.isArray(profile.services)
+            ? profile.services : [];
+
+        document.getElementById("profileServices").value =
+            services.map(function(s){
+                return typeof s === "string"
+                    ? s
+                    : (s.name || s.service || "");
+            }).filter(Boolean).join(", ");
+
+        if(profile.shop_photo){
+            document.getElementById("myShopPhoto").src =
+                profile.shop_photo;
+        }
+
+    }catch(error){
+
+        showMessage(error.message);
+
+    }
+
+}
 
         const user = JSON.parse(
             localStorage.getItem("yourBarberUser") ||
@@ -652,7 +686,7 @@ async function updateStatus(id,status,button){
     );
 
     await loadAppointments();
-
+loadShopProfile();
   }catch(error){
 
     showMessage(error.message);
