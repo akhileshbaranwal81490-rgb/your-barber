@@ -1008,8 +1008,8 @@ app.post(
 
 // CUSTOMER APPOINTMENT HISTORY
 
-app.get(
-    "
+ // CUSTOMER APPOINTMENT HISTORY
+
 app.get(
     "/api/my-appointments",
     authenticate,
@@ -1049,8 +1049,6 @@ app.get(
         }
     }
 );
-
-
 // ADMIN DASHBOARD SUMMARY
 app.get(
     "/api/admin/summary",
