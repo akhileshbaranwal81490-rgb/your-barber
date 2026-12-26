@@ -32,6 +32,40 @@ object-fit:cover;
 display:block;
 border-radius:12px;
 margin-bottom:12px;
+cursor:zoom-in;
+}
+
+/* LARGE PHOTO MODAL */
+.photo-modal{
+display:none;
+position:fixed;
+z-index:99999;
+inset:0;
+background:rgba(0,0,0,0.92);
+align-items:center;
+justify-content:center;
+padding:20px;
+}
+
+.photo-modal img{
+max-width:95%;
+max-height:85vh;
+width:auto;
+height:auto;
+object-fit:contain;
+border-radius:12px;
+cursor:default;
+}
+
+.photo-close{
+position:absolute;
+top:15px;
+right:20px;
+color:white;
+font-size:35px;
+background:transparent;
+padding:5px 12px;
+cursor:pointer;
 }
 
 .barber h3{margin:0 0 8px;color:#142747}
@@ -46,6 +80,7 @@ margin-bottom:12px;
 .hidden{display:none!important}
 .form-actions{display:flex;gap:10px;flex-wrap:wrap}
 .secondary{background:#e5e7eb;color:#202938}
+
 @media(max-width:600px){
 .searchrow{grid-template-columns:1fr}
 .searchrow button{width:100%}
@@ -124,8 +159,33 @@ header{padding:15px}
 
 </main>
 
+<!-- LARGE SHOP PHOTO -->
+<div class="photo-modal" id="photoModal" onclick="closeShopPhoto()">
+<button class="photo-close" type="button" onclick="closeShopPhoto()">×</button>
+<img id="largeShopPhoto" src="" alt="Barber Shop Photo">
+</div>
+
 <script>
 const API = "";
+
+/* OPEN AND CLOSE LARGE SHOP PHOTO */
+function openShopPhoto(src){
+const modal=document.getElementById("photoModal");
+const image=document.getElementById("largeShopPhoto");
+image.src=src;
+modal.style.display="flex";
+}
+
+function closeShopPhoto(){
+document.getElementById("photoModal").style.display="none";
+document.getElementById("largeShopPhoto").src="";
+}
+
+document.addEventListener("keydown",function(e){
+if(e.key==="Escape"){
+closeShopPhoto();
+}
+});
 
 function getToken(){
 return sessionStorage.getItem("yourBarberToken")
@@ -174,7 +234,6 @@ function logout(){
 localStorage.removeItem(k);
 sessionStorage.removeItem(k);
 });
-
 window.location.href="/";
 }
 
@@ -192,14 +251,12 @@ return [];
 async function loadBarbers(){
 const city=document.getElementById("city").value.trim();
 const list=document.getElementById("barberList");
-
 list.innerHTML='<p class="empty">Searching barbers...</p>';
 
 try{
 const response=await fetch(
 API+"/api/barbers?search="+encodeURIComponent(city)
 );
-
 const data=await response.json();
 
 if(!response.ok || !data.success){
@@ -215,7 +272,6 @@ list.innerHTML="";
 
 data.barbers.forEach(function(b){
 const services=getServices(b.services);
-
 const card=document.createElement("div");
 card.className="barber";
 
@@ -223,6 +279,10 @@ const photo=document.createElement("img");
 photo.src=b.shop_photo||"https://placehold.co/400x300?text=Barber+Shop";
 photo.alt="Shop Photo";
 photo.loading="lazy";
+
+photo.addEventListener("click",function(){
+openShopPhoto(photo.src);
+});
 
 const heading=document.createElement("h3");
 heading.textContent=b.shop_name||"Barber Shop";
@@ -247,7 +307,6 @@ verified.innerHTML='<span class="status">✓ Verified Barber</span>';
 const button=document.createElement("button");
 button.type="button";
 button.textContent="Book Appointment";
-
 button.addEventListener("click",function(){
 selectBarber(b.id,b.shop_name||"Barber Shop",services);
 });
@@ -286,7 +345,6 @@ select.innerHTML='<option value="">Select service</option>';
 services.forEach(function(s){
 const value=typeof s==="string"?s:(s.name||s.service||"");
 if(!value) return;
-
 const option=document.createElement("option");
 option.value=value;
 option.textContent=value;
@@ -303,7 +361,6 @@ select.appendChild(option);
 const panel=document.getElementById("bookingPanel");
 panel.classList.remove("hidden");
 panel.scrollIntoView({behavior:"smooth",block:"start"});
-
 showMessage("Barber select ho gaya. Ab date, time aur service choose kijiye.","success");
 }
 
@@ -313,7 +370,6 @@ document.getElementById("bookingPanel").classList.add("hidden");
 
 document.getElementById("bookingForm").addEventListener("submit",async function(e){
 e.preventDefault();
-
 if(!checkLogin()) return;
 
 const button=document.getElementById("bookButton");
@@ -356,7 +412,6 @@ throw new Error(data.message||"Booking nahi ho paayi.");
 }
 
 showMessage("Appointment request successfully barber ko bhej di gayi hai!","success");
-
 this.reset();
 closeBooking();
 await loadAppointments();
@@ -371,7 +426,6 @@ button.textContent="Book Appointment";
 
 async function loadAppointments(){
 const list=document.getElementById("appointmentList");
-
 if(!checkLogin()) return;
 
 list.innerHTML='<p class="empty">Loading appointments...</p>';
