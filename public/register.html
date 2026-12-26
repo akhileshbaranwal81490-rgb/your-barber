@@ -76,7 +76,18 @@ placeholder="Create Password (Minimum 8 Characters)" required>
 
 <textarea id="services"
 placeholder="Services (Example: Haircut, Shaving, Hair Color)"></textarea>
+<h3 style="color:#d6ae62">Shop Photo</h3>
 
+<input
+    type="file"
+    id="shop_photo"
+    accept="image/jpeg,image/png,image/webp"
+>
+
+<img
+    id="shopPhotoPreview"
+    style="display:none;width:100%;max-width:250px;margin-top:12px;border-radius:12px;"
+>
 </div>
 
 <button id="registerButton" onclick="register()">
@@ -93,7 +104,23 @@ Already have an account?
 </div>
 
 <script>
+document.getElementById('shop_photo').addEventListener('change', function(){
 
+    const file = this.files[0];
+    const preview = document.getElementById('shopPhotoPreview');
+
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+        alert('Please select an image');
+        this.value = '';
+        return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+
+});
 const params=new URLSearchParams(window.location.search);
 const role=params.get('role')==='barber'?'barber':'customer';
 
