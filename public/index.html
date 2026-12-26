@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,11 +19,16 @@ nav a{color:white;text-decoration:none;margin-left:20px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
 .card{background:#202020;padding:25px;border:1px solid #444;border-radius:12px}
 .card h3{color:#d6ae62}
-input,select{width:100%;padding:13px;margin:8px 0;background:#292929;color:white;border:1px solid #555;border-radius:6px}
+input{width:100%;padding:13px;margin:8px 0;background:#292929;color:white;border:1px solid #555;border-radius:6px}
 footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #333}
 .smalllink{color:#d6ae62;display:inline-block;margin-top:12px}
 #message{color:#ffb5a9;margin:12px 0}
-@media(max-width:600px){header{flex-wrap:wrap;gap:12px}nav a{margin-left:10px}.hero h1{font-size:35px}}
+.hidden{display:none}
+@media(max-width:600px){
+header{flex-wrap:wrap;gap:12px}
+nav a{margin-left:10px}
+.hero h1{font-size:35px}
+}
 </style>
 </head>
 <body>
@@ -63,27 +68,41 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #333}
 </section>
 
 <section class="container" id="login">
-<h2>Choose Your Login</h2>
+<h2 style="text-align:center">Login to YOUR BARBER</h2>
 <div id="message"></div>
-<div class="cards">
-<div class="card">
+
+<div id="loginOptions" class="cards">
+<div class="card" style="text-align:center">
 <h3>Customer Login</h3>
 <p>Book your favourite barber.</p>
+<button class="btn" onclick="showLogin('customer')">Continue as Customer</button>
+</div>
+
+<div class="card" style="text-align:center">
+<h3>Barber Login</h3>
+<p>Manage your shop and bookings.</p>
+<button class="btn" onclick="showLogin('barber')">Continue as Barber</button>
+</div>
+</div>
+
+<div id="customerForm" class="card hidden" style="max-width:450px;margin:20px auto">
+<h3>Customer Login</h3>
 <input id="cmobile" placeholder="Mobile Number" inputmode="numeric">
 <input id="cpassword" type="password" placeholder="Password">
 <button class="btn" onclick="login('customer')">Customer Login</button>
 <p><a class="smalllink" href="/register.html">New Customer? Register Here</a></p>
+<button class="btn" onclick="backToOptions()">Back</button>
 </div>
 
-<div class="card">
+<div id="barberForm" class="card hidden" style="max-width:450px;margin:20px auto">
 <h3>Barber Login</h3>
-<p>Manage your shop and bookings.</p>
 <input id="bmobile" placeholder="Mobile Number" inputmode="numeric">
 <input id="bpassword" type="password" placeholder="Password">
 <button class="btn" onclick="login('barber')">Barber Login</button>
 <p><a class="smalllink" href="/register.html">New Barber? Register Your Shop</a></p>
+<button class="btn" onclick="backToOptions()">Back</button>
 </div>
-</div>
+
 <p style="text-align:center;margin-top:25px">
 <a class="smalllink" href="/admin.html">Admin Login</a>
 </p>
@@ -92,6 +111,26 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #333}
 <footer>© 2026 YOUR BARBER | All Rights Reserved</footer>
 
 <script>
+function showLogin(role){
+document.getElementById('loginOptions').classList.add('hidden');
+document.getElementById('customerForm').classList.add('hidden');
+document.getElementById('barberForm').classList.add('hidden');
+document.getElementById('message').textContent='';
+
+if(role==='customer'){
+document.getElementById('customerForm').classList.remove('hidden');
+}else{
+document.getElementById('barberForm').classList.remove('hidden');
+}
+}
+
+function backToOptions(){
+document.getElementById('loginOptions').classList.remove('hidden');
+document.getElementById('customerForm').classList.add('hidden');
+document.getElementById('barberForm').classList.add('hidden');
+document.getElementById('message').textContent='';
+}
+
 async function login(role){
 const mobile=document.getElementById(role==='customer'?'cmobile':'bmobile').value.trim();
 const password=document.getElementById(role==='customer'?'cpassword':'bpassword').value;
@@ -118,19 +157,15 @@ message.textContent=data.message||'Login failed.';
 return;
 }
 
-if(data.user && data.user.role!==role){
-message.textContent='Please use the correct login option for your account.';
+if(data.user&&data.user.role!==role){
+message.textContent='Please use the correct login option.';
 return;
 }
 
 sessionStorage.setItem('yourBarberToken',data.token);
 sessionStorage.setItem('yourBarberUser',JSON.stringify(data.user));
 
-if(role==='customer'){
-window.location.href='/customer.html';
-}else{
-window.location.href='/barber.html';
-}
+window.location.href=role==='customer'?'/customer.html':'/barber.html';
 
 }catch(e){
 message.textContent='Server Error. Please try again.';
@@ -183,3 +218,4 @@ results.innerHTML='<p>Server Error. Please try again.</p>';
 
 </body>
 </html>
+```
