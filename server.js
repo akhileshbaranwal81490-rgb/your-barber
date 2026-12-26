@@ -449,6 +449,7 @@ app.get("/api/barbers", async (req, res) => {
                 b.address,
                 b.city,
                 b.services,
+                b.shop_photo,
                 u.name,
                 (
                     SELECT ROUND(AVG(r.rating)::numeric, 1)
@@ -741,7 +742,70 @@ app.get(
         }
     }
 );
+app.patch(
+    "/api/barber/profile",
+    authenticate,
+    allowRole("barber"),
+    async (req, res) => {
+        try {
+            const {
+                shop_name,
+                address,
+                city,
+                services,
+                shop_photo
+            } = req.body;
 
+            const photo = shop_photo || null;
+
+            if (photo && !/^data:image\/(jpeg|png|webp);base64,/.test(photo)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid shop photo"
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE barbers
+                 SET shop_name = COALESCE($1, shop_name),
+                     address = COALESCE($2, address),
+                     city = COALESCE($3, city),
+                     services = COALESCE($4, services),
+                     shop_photo = COALESCE($5, shop_photo)
+                 WHERE user_id = $6
+                 RETURNING *`,
+                [
+                    shop_name || null,
+                    address || null,
+                    city || null,
+                    Array.isArray(services) ? JSON.stringify(services) : null,
+                    photo,
+                    req.user.id
+                ]
+            );
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Barber profile not found"
+                });
+            }
+
+            return res.json({
+                success: true,
+                message: "Shop profile updated successfully",
+                barber: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("BARBER PROFILE UPDATE ERROR:", error);
+            return res.status(500).json({
+                success: false,
+                message: "Could not update shop profile"
+            });
+        }
+    }
+);
 // BARBER ACCEPT / REJECT / COMPLETE
 app.patch(
     "/api/barber/appointments/:id",
