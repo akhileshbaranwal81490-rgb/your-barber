@@ -512,7 +512,13 @@ async function loadAppointments(){
       service.textContent="Service: "+(a.service||"");
 
       const date=document.createElement("p");
-      date.textContent="Date: "+(a.appointment_date||"");
+      const dateValue = String(a.appointment_date || "").substring(0,10);
+const parts = dateValue.split("-");
+const formattedDate = parts.length === 3
+  ? parts[2] + "-" + parts[1] + "-" + parts[0]
+  : dateValue;
+
+date.textContent = "Date: " + formattedDate;
 
       const time=document.createElement("p");
       time.textContent="Time: "+(a.appointment_time||"");
