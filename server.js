@@ -669,6 +669,74 @@ app.post(
     }
 );
 
+ // CUSTOMER EDITS THEIR REVIEW
+app.patch(
+    "/api/reviews/:id",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            const reviewId = Number(req.params.id);
+            const { rating, feedback } = req.body;
+
+            if (!Number.isInteger(reviewId) || reviewId <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid review ID"
+                });
+            }
+
+            const numericRating = Number(rating);
+
+            if (
+                !Number.isInteger(numericRating) ||
+                numericRating < 1 ||
+                numericRating > 5
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Rating must be between 1 and 5"
+                });
+            }
+
+            const result = await pool.query(`
+                UPDATE reviews
+                SET rating = $1,
+                    feedback = $2
+                WHERE id = $3
+                AND customer_id = $4
+                RETURNING *
+            `, [
+                numericRating,
+                feedback || null,
+                reviewId,
+                req.user.id
+            ]);
+
+            if (!result.rows.length) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Review not found"
+                });
+            }
+
+            res.json({
+                success: true,
+                message: "Review updated successfully",
+                review: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("REVIEW UPDATE ERROR:", error);
+
+            res.status(500).json({
+                success: false,
+                message: "Could not update review"
+            });
+        }
+    }
+);
+
 // CUSTOMER SUBMIT REVIEW
 app.post(
     "/api/reviews",
