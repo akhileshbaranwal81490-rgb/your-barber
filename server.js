@@ -1009,6 +1009,8 @@ app.post(
 // CUSTOMER APPOINTMENT HISTORY
 
 app.get(
+    "
+app.get(
     "/api/my-appointments",
     authenticate,
     allowRole("customer"),
@@ -1019,11 +1021,15 @@ app.get(
                     a.*,
                     b.shop_name,
                     b.city,
-                    r.id AS review_id
+                    r.id AS review_id,
+                    r.rating,
+                    r.feedback,
+                    r.created_at AS review_created_at
                 FROM appointments a
                 JOIN barbers b ON b.id = a.barber_id
                 LEFT JOIN reviews r
                     ON r.appointment_id = a.id
+                    AND r.customer_id = a.customer_id
                 WHERE a.customer_id = $1
                 ORDER BY a.created_at DESC
             `, [req.user.id]);
