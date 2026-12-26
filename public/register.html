@@ -1,71 +1,115 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER Registration</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111;color:white;font-family:Arial;padding:20px}
-.container{max-width:500px;margin:30px auto;background:#202020;padding:25px;border-radius:14px;border:1px solid #444}
+body{
+margin:0;
+background:#111;
+color:white;
+font-family:Arial;
+padding:20px;
+}
+.container{
+max-width:500px;
+margin:30px auto;
+background:#202020;
+padding:25px;
+border-radius:14px;
+border:1px solid #444;
+}
 h1{text-align:center;color:#d6ae62}
 h2{text-align:center}
-input,select,textarea{width:100%;padding:13px;margin:8px 0;background:#303030;color:white;border:1px solid #555;border-radius:6px}
-button{width:100%;padding:14px;background:#d6ae62;border:0;border-radius:6px;font-weight:bold;cursor:pointer;margin-top:12px}
-.hidden{display:none}
+input,textarea{
+width:100%;
+padding:13px;
+margin:8px 0;
+background:#303030;
+color:white;
+border:1px solid #555;
+border-radius:6px;
+}
+button{
+width:100%;
+padding:14px;
+background:#d6ae62;
+border:0;
+border-radius:6px;
+font-weight:bold;
+cursor:pointer;
+margin-top:12px;
+}
 a{color:#d6ae62}
+#message{color:#ffd28a;text-align:center}
 </style>
 </head>
-<body>
-<div class="container">
-<h1>✂ YOUR BARBER</h1>
-<h2>Create Account</h2>
 
-<label>Account Type</label>
-<select id="role" onchange="changeRole()">
-<option value="customer">Customer</option>
-<option value="barber">Barber / Shop Owner</option>
-</select>
+<body>
+
+<div class="container">
+
+<h1>✂ YOUR BARBER</h1>
+<h2 id="heading">Create Account</h2>
 
 <input id="name" placeholder="Full Name" required>
-<input id="mobile" type="tel" maxlength="10" placeholder="10 Digit Mobile Number" required>
-<input id="password" type="password" placeholder="Create Password (Minimum 8 Characters)" required>
 
-<div id="barberFields" class="hidden">
+<input id="mobile" type="tel" maxlength="10"
+placeholder="10 Digit Mobile Number" required>
+
+<input id="password" type="password"
+placeholder="Create Password (Minimum 8 Characters)" required>
+
+<div id="barberFields" style="display:none">
+
+<h3 style="color:#d6ae62">Shop Details</h3>
+
 <input id="shop_name" placeholder="Barber Shop Name">
+
 <textarea id="address" placeholder="Complete Shop Address"></textarea>
+
 <input id="city" placeholder="City">
-<textarea id="services" placeholder="Services (Example: Haircut, Shaving, Hair Color)"></textarea>
+
+<textarea id="services"
+placeholder="Services (Example: Haircut, Shaving, Hair Color)"></textarea>
+
 </div>
 
-<button onclick="register()">CREATE ACCOUNT</button>
+<button id="registerButton" onclick="register()">
+CREATE ACCOUNT
+</button>
+
 <p id="message"></p>
-<p style="text-align:center">Already have an account? <a href="/#login">Login</a></p>
+
+<p style="text-align:center">
+Already have an account?
+<a href="/#login">Login Here</a>
+</p>
+
 </div>
 
 <script>
-function changeRole(){
-document.getElementById('barberFields').classList.toggle(
-'hidden',
-document.getElementById('role').value!=='barber'
-);
+
+const params=new URLSearchParams(window.location.search);
+const role=params.get('role')==='barber'?'barber':'customer';
+
+if(role==='barber'){
+document.getElementById('heading').textContent='Barber / Shop Registration';
+document.getElementById('barberFields').style.display='block';
+document.getElementById('registerButton').textContent='REGISTER MY SHOP';
+}else{
+document.getElementById('heading').textContent='Customer Registration';
 }
 
 async function register(){
-const role=document.getElementById('role').value;
+
 const name=document.getElementById('name').value.trim();
 const mobile=document.getElementById('mobile').value.trim();
 const password=document.getElementById('password').value;
-
-const body={name,mobile,password,role};
-
-if(role==='barber'){
-body.shop_name=document.getElementById('shop_name').value.trim();
-body.address=document.getElementById('address').value.trim();
-body.city=document.getElementById('city').value.trim();
-body.services=document.getElementById('services').value.split(',').map(x=>x.trim()).filter(Boolean);
-}
 
 const message=document.getElementById('message');
 
@@ -74,28 +118,72 @@ message.textContent='Please fill all required fields';
 return;
 }
 
-if(role==='barber'&&(!body.shop_name||!body.address||!body.city)){
-message.textContent='Please fill shop details';
+if(!/^[0-9]{10}$/.test(mobile)){
+message.textContent='Please enter a valid 10 digit mobile number';
 return;
+}
+
+if(password.length<8){
+message.textContent='Password must be at least 8 characters';
+return;
+}
+
+const body={
+name:name,
+mobile:mobile,
+password:password,
+role:role
+};
+
+if(role==='barber'){
+
+body.shop_name=document.getElementById('shop_name').value.trim();
+body.address=document.getElementById('address').value.trim();
+body.city=document.getElementById('city').value.trim();
+
+body.services=document.getElementById('services').value
+.split(',')
+.map(x=>x.trim())
+.filter(Boolean);
+
+if(!body.shop_name||!body.address||!body.city||!body.services.length){
+message.textContent='Please fill all shop details and services';
+return;
+}
+
 }
 
 message.textContent='Please wait...';
 
 try{
+
 const response=await fetch('/api/register',{
 method:'POST',
 headers:{'Content-Type':'application/json'},
 body:JSON.stringify(body)
 });
+
 const data=await response.json();
-message.textContent=data.message;
-if(data.success){
+
+if(!response.ok||!data.success){
+message.textContent=data.message||'Registration failed';
+return;
+}
+
 message.textContent='Registration successful! Please login.';
-}
-}catch(e){
+
+document.getElementById('registerButton').disabled=true;
+
+}catch(error){
+
 message.textContent='Server error. Please try again.';
+
 }
+
 }
+
 </script>
+
 </body>
 </html>
+```
