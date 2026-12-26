@@ -459,9 +459,17 @@ app.post("/api/login", async (req, res) => {
 });
 
 // VERIFIED BARBER LIST
+
+// BARBER SEARCH BY CITY, AREA OR ANY ADDRESS WORD
 app.get("/api/barbers", async (req, res) => {
     try {
-        const { city } = req.query;
+        const searchText = String(
+            req.query.search || req.query.city || ""
+        ).trim();
+
+        const searchTerms = searchText
+            .split(/\s+/)
+            .filter(Boolean);
 
         const result = await pool.query(`
             SELECT
@@ -474,20 +482,30 @@ app.get("/api/barbers", async (req, res) => {
                 (
                     SELECT ROUND(AVG(r.rating)::numeric, 1)
                     FROM reviews r
-                    WHERE r.barber_id=b.id
+                    WHERE r.barber_id = b.id
                 ) AS average_rating,
                 (
                     SELECT COUNT(*)
                     FROM reviews r
-                    WHERE r.barber_id=b.id
+                    WHERE r.barber_id = b.id
                 ) AS total_reviews
             FROM barbers b
-            JOIN users u ON u.id=b.user_id
-            WHERE b.verified=true
-            AND u.is_active=true
-            AND ($1::text IS NULL OR LOWER(b.city)=LOWER($1))
+            JOIN users u ON u.id = b.user_id
+            WHERE b.verified = TRUE
+            AND u.is_active = TRUE
+            AND (
+                cardinality($1::text[]) = 0
+                OR EXISTS (
+                    SELECT 1
+                    FROM unnest($1::text[]) AS term
+                    WHERE
+                        b.shop_name ILIKE '%' || term || '%'
+                        OR b.address ILIKE '%' || term || '%'
+                        OR b.city ILIKE '%' || term || '%'
+                )
+            )
             ORDER BY b.id DESC
-        `, [city || null]);
+        `, [searchTerms]);
 
         res.json({
             success: true,
@@ -495,11 +513,11 @@ app.get("/api/barbers", async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("BARBER SEARCH ERROR:", error);
 
         res.status(500).json({
             success: false,
-            message: "Could not load barbers"
+            message: "Could not search barbers"
         });
     }
 });
