@@ -552,7 +552,87 @@ app.post(
         }
     }
 );
+// CUSTOMER SUBMIT REVIEW
+app.post(
+    "/api/reviews",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            const { appointment_id, rating, feedback } = req.body;
 
+            const appointmentId = Number(appointment_id);
+            const stars = Number(rating);
+
+            if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid appointment ID is required"
+                });
+            }
+
+            if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Rating must be between 1 and 5"
+                });
+            }
+
+            const appointment = await pool.query(
+                `SELECT id, barber_id
+                 FROM appointments
+                 WHERE id = $1
+                 AND customer_id = $2
+                 AND LOWER(status) = 'completed'`,
+                [appointmentId, req.user.id]
+            );
+
+            if (!appointment.rows.length) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Only completed appointments can be reviewed"
+                });
+            }
+
+            const barberId = appointment.rows[0].barber_id;
+
+            const result = await pool.query(
+                `INSERT INTO reviews
+                (appointment_id, customer_id, barber_id, rating, feedback)
+                VALUES ($1, $2, $3, $4, $5)
+                RETURNING *`,
+                [
+                    appointmentId,
+                    req.user.id,
+                    barberId,
+                    stars,
+                    String(feedback || "").trim()
+                ]
+            );
+
+            res.json({
+                success: true,
+                message: "Review submitted successfully",
+                review: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("REVIEW ERROR:", error);
+
+            if (error.code === "23505") {
+                return res.status(409).json({
+                    success: false,
+                    message: "You have already reviewed this appointment"
+                });
+            }
+
+            res.status(500).json({
+                success: false,
+                message: "Review submission failed"
+            });
+        }
+    }
+);
 // BARBER VIEW BOOKINGS
 app.get(
     "/api/barber/appointments",
