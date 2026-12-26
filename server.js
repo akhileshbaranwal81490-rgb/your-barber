@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
@@ -59,6 +58,11 @@ async function setupDatabase() {
 
     await pool.query(`
         ALTER TABLE barbers
+        ADD COLUMN IF NOT EXISTS verified BOOLEAN DEFAULT FALSE
+    `);
+
+    await pool.query(`
+        ALTER TABLE barbers
         ADD COLUMN IF NOT EXISTS verification_status
         VARCHAR(20) DEFAULT 'pending'
     `);
@@ -66,8 +70,10 @@ async function setupDatabase() {
     await pool.query(`
         UPDATE barbers
         SET verification_status =
-            CASE WHEN verified = TRUE THEN 'verified'
-            ELSE 'pending' END
+            CASE
+                WHEN verified = TRUE THEN 'verified'
+                ELSE 'pending'
+            END
         WHERE verification_status IS NULL
     `);
 
@@ -246,7 +252,6 @@ app.post("/api/register", async (req, res) => {
 
     } catch (error) {
         await client.query("ROLLBACK");
-
         console.error(error);
 
         res.status(400).json({
@@ -300,8 +305,6 @@ app.post("/api/admin/setup", async (req, res) => {
         }
 
         await client.query("BEGIN");
-
-        // Prevent two simultaneous first-admin requests.
         await client.query("SELECT pg_advisory_xact_lock(718223)");
 
         const existing = await client.query(
@@ -561,6 +564,8 @@ app.get(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not load appointments"
@@ -612,6 +617,8 @@ app.patch(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Update failed"
@@ -675,6 +682,8 @@ app.post(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Feedback failed"
@@ -704,6 +713,8 @@ app.get(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not load appointment history"
@@ -735,6 +746,8 @@ app.get(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not load admin summary"
@@ -763,6 +776,8 @@ app.get(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not load customers"
@@ -803,6 +818,8 @@ app.get(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not load barbers"
@@ -827,16 +844,28 @@ app.patch(
                 });
             }
 
+            const barberId = Number(req.params.id);
+
+            if (!Number.isInteger(barberId) || barberId <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid barber ID"
+                });
+            }
+
+            const isVerified = status === "verified";
+
             const result = await pool.query(`
-    UPDATE barbers
-    SET verification_status=$1,
-        verified=CASE
-            WHEN $1::text = 'verified' THEN TRUE
-            ELSE FALSE
-        END
-    WHERE id=$2
-    RETURNING *
-`, [status, req.params.id]);
+                UPDATE barbers
+                SET verification_status = $1,
+                    verified = $2
+                WHERE id = $3
+                RETURNING *
+            `, [
+                status,
+                isVerified,
+                barberId
+            ]);
 
             if (!result.rows.length) {
                 return res.status(404).json({
@@ -851,7 +880,7 @@ app.patch(
                 barber: result.rows[0]
             });
 
-                } catch (error) {
+        } catch (error) {
             console.error("BARBER VERIFICATION ERROR:", error);
 
             res.status(500).json({
@@ -900,6 +929,8 @@ app.patch(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not update account"
@@ -935,6 +966,8 @@ app.get(
             });
 
         } catch (error) {
+            console.error(error);
+
             res.status(500).json({
                 success: false,
                 message: "Could not load appointments"
