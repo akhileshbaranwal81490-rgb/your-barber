@@ -5,24 +5,84 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER - Barber Dashboard</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#202938}
-header{background:#101c35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f3f5f9;
+  color:#202938;
+}
+header{
+  background:#101c35;
+  color:white;
+  padding:18px 5%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
 header h2{margin:0;color:#f5bd4f}
-button{border:0;border-radius:8px;padding:10px 15px;font-weight:bold;cursor:pointer}
+button{
+  border:0;
+  border-radius:8px;
+  padding:11px 16px;
+  font-weight:bold;
+  cursor:pointer;
+}
 .logout{background:#e9a92e;color:#172033}
 main{max-width:1100px;margin:25px auto;padding:0 15px}
-.welcome{background:linear-gradient(120deg,#142747,#245b70);color:white;padding:25px;border-radius:14px;margin-bottom:22px}
-.panel{background:white;padding:20px;border-radius:13px;margin-bottom:22px;box-shadow:0 3px 14px #0000000b}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
-.stat{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 14px #0000000b}
+.welcome{
+  background:linear-gradient(120deg,#142747,#245b70);
+  color:white;
+  padding:25px;
+  border-radius:14px;
+  margin-bottom:22px;
+}
+.panel{
+  background:white;
+  padding:20px;
+  border-radius:13px;
+  margin-bottom:22px;
+  box-shadow:0 3px 14px #0000000b;
+}
+.stats{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:14px;
+  margin-bottom:22px;
+}
+.stat{
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  box-shadow:0 3px 14px #0000000b;
+}
 .stat h2{margin:0;color:#15294b;font-size:28px}
 .stat p{margin:7px 0 0;color:#667085}
-.booking{border:1px solid #e3e7ee;border-radius:11px;padding:17px;margin:13px 0}
+.booking{
+  border:1px solid #e3e7ee;
+  border-radius:11px;
+  padding:18px;
+  margin:14px 0;
+  background:#fff;
+}
 .booking h3{margin:0 0 10px;color:#142747}
 .muted{color:#667085;font-size:14px;line-height:1.6}
-.status{display:inline-block;padding:5px 10px;border-radius:20px;background:#fff2d8;color:#805400;font-size:12px;font-weight:bold}
+.status{
+  display:inline-block;
+  padding:6px 11px;
+  border-radius:20px;
+  background:#fff2d8;
+  color:#805400;
+  font-size:12px;
+  font-weight:bold;
+}
+.status.accepted{background:#e5f8ed;color:#176b3a}
+.status.rejected{background:#ffe8e8;color:#a32020}
+.status.completed{background:#e5edff;color:#245a9b}
 .accept{background:#16834a;color:white}
 .reject{background:#c93636;color:white}
 .complete{background:#245a9b;color:white}
@@ -33,9 +93,14 @@ main{max-width:1100px;margin:25px auto;padding:0 15px}
 .success{background:#e5f8ed;color:#176b3a}
 .empty{color:#667085;padding:15px 0}
 button:disabled{opacity:.5;cursor:not-allowed}
-@media(max-width:600px){header{padding:15px}.panel{padding:15px}}
+@media(max-width:600px){
+  header{padding:15px}
+  .panel{padding:15px}
+  .actions button{flex:1}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -44,32 +109,62 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </header>
 
 <main>
-  <section class="welcome">
-    <h2>Barber Dashboard</h2>
-    <p>Apni appointments manage kijiye aur customers ko best service dijiye.</p>
-  </section>
 
-  <div id="message" class="msg"></div>
+<section class="welcome">
+  <h2>Welcome to Barber Dashboard!</h2>
+  <p>Apni appointments manage kijiye aur customers ko best service dijiye.</p>
+</section>
 
-  <section class="stats">
-    <div class="stat"><h2 id="totalCount">0</h2><p>Total Bookings</p></div>
-    <div class="stat"><h2 id="pendingCount">0</h2><p>Pending Requests</p></div>
-    <div class="stat"><h2 id="acceptedCount">0</h2><p>Accepted</p></div>
-    <div class="stat"><h2 id="completedCount">0</h2><p>Completed</p></div>
-  </section>
+<div id="message" class="msg"></div>
 
-  <section class="panel">
-    <h2>My Appointment Requests</h2>
-    <p class="muted">Customer ki booking ko Accept ya Reject kar sakte hain.</p>
-    <button class="refresh" onclick="loadAppointments()">↻ Refresh Bookings</button>
-    <div id="appointmentList">
-      <p class="empty">Appointments load ho rahi hain...</p>
-    </div>
-  </section>
+<section class="stats">
+
+  <div class="stat">
+    <h2 id="totalCount">0</h2>
+    <p>Total Bookings</p>
+  </div>
+
+  <div class="stat">
+    <h2 id="pendingCount">0</h2>
+    <p>Pending Requests</p>
+  </div>
+
+  <div class="stat">
+    <h2 id="acceptedCount">0</h2>
+    <p>Accepted</p>
+  </div>
+
+  <div class="stat">
+    <h2 id="completedCount">0</h2>
+    <p>Completed</p>
+  </div>
+
+</section>
+
+<section class="panel">
+
+  <h2>My Appointment Requests</h2>
+
+  <p class="muted">
+    Customer ki booking ko Accept, Reject ya Completed kar sakte hain.
+  </p>
+
+  <button class="refresh" onclick="loadAppointments()">
+    ↻ Refresh Bookings
+  </button>
+
+  <div id="appointmentList">
+    <p class="empty">Appointments load ho rahi hain...</p>
+  </div>
+
+</section>
+
 </main>
 
 <script>
+
 function getToken(){
+
   return localStorage.getItem("yourBarberToken")
     || sessionStorage.getItem("yourBarberToken")
     || localStorage.getItem("token")
@@ -79,116 +174,221 @@ function getToken(){
     || localStorage.getItem("barberToken")
     || sessionStorage.getItem("barberToken")
     || "";
+
 }
 
 function showMessage(text,type="error"){
+
   const box=document.getElementById("message");
+
   box.textContent=text;
   box.className="msg "+type;
   box.style.display="block";
+
   window.scrollTo({top:0,behavior:"smooth"});
+
 }
 
 function escapeHTML(value){
+
   return String(value??"").replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
   }[c]));
+
 }
 
 function logout(){
-  ["yourBarberToken","token","authToken","barberToken"].forEach(k=>{
+
+  [
+    "yourBarberToken",
+    "yourBarberUser",
+    "token",
+    "authToken",
+    "barberToken"
+  ].forEach(k=>{
+
     localStorage.removeItem(k);
     sessionStorage.removeItem(k);
+
   });
+
   window.location.href="/";
+
 }
 
 function checkLogin(){
+
   if(!getToken()){
+
     showMessage("Login token nahi mila. Barber login karke dobara dashboard kholiye.");
+
+    setTimeout(()=>{
+      window.location.href="/";
+    },1800);
+
     return false;
+
   }
+
   return true;
+
 }
 
 function authHeaders(){
+
   return {
     "Content-Type":"application/json",
     "Authorization":"Bearer "+getToken()
   };
+
 }
 
 function updateCounts(appointments){
-  document.getElementById("totalCount").textContent=appointments.length;
+
+  document.getElementById("totalCount").textContent=
+    appointments.length;
+
   document.getElementById("pendingCount").textContent=
-    appointments.filter(a=>a.status==="pending").length;
+    appointments.filter(a=>String(a.status).toLowerCase()==="pending").length;
+
   document.getElementById("acceptedCount").textContent=
-    appointments.filter(a=>a.status==="accepted").length;
+    appointments.filter(a=>String(a.status).toLowerCase()==="accepted").length;
+
   document.getElementById("completedCount").textContent=
-    appointments.filter(a=>a.status==="completed").length;
+    appointments.filter(a=>String(a.status).toLowerCase()==="completed").length;
+
 }
 
 async function loadAppointments(){
-  if(!checkLogin())return;
+
+  if(!checkLogin()) return;
 
   const list=document.getElementById("appointmentList");
+
   list.innerHTML='<p class="empty">Loading appointments...</p>';
 
   try{
+
     const response=await fetch("/api/barber/appointments",{
       headers:authHeaders()
     });
+
     const data=await response.json();
 
-    if(!response.ok||!data.success){
+    if(!response.ok || !data.success){
+
       throw new Error(data.message||"Appointments load nahi ho paayi.");
+
     }
 
     const appointments=data.appointments||[];
+
     updateCounts(appointments);
 
     if(appointments.length===0){
-      list.innerHTML='<p class="empty">Abhi koi appointment request nahi aayi hai.</p>';
+
+      list.innerHTML=
+        '<p class="empty">Abhi koi appointment request nahi aayi hai.</p>';
+
       return;
+
     }
 
-    list.innerHTML=appointments.map(a=>{
+    list.innerHTML="";
+
+    appointments.forEach(function(a){
+
       const status=String(a.status||"pending").toLowerCase();
+
       let buttons="";
 
       if(status==="pending"){
+
         buttons=`
           <div class="actions">
-            <button class="accept" onclick="updateStatus('${escapeHTML(a.id)}','accepted')">Accept</button>
-            <button class="reject" onclick="updateStatus('${escapeHTML(a.id)}','rejected')">Reject</button>
-          </div>`;
-      }else if(status==="accepted"){
-        buttons=`
-          <div class="actions">
-            <button class="complete" onclick="updateStatus('${escapeHTML(a.id)}','completed')">Mark Completed</button>
-            <button class="reject" onclick="updateStatus('${escapeHTML(a.id)}','rejected')">Reject</button>
-          </div>`;
+            <button class="accept"
+              onclick="updateStatus('${escapeHTML(a.id)}','accepted',this)">
+              ✓ Accept
+            </button>
+
+            <button class="reject"
+              onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">
+              ✕ Reject
+            </button>
+          </div>
+        `;
+
       }
 
-      return `
-        <div class="booking">
-          <h3>${escapeHTML(a.customer_name||a.name||"Customer")}</h3>
-          <p class="muted">📱 Mobile: ${escapeHTML(a.customer_mobile||a.mobile||"Not available")}</p>
-          <p><b>Service:</b> ${escapeHTML(a.service||"")}</p>
-          <p><b>Date:</b> ${escapeHTML(a.appointment_date||"")}</p>
-          <p><b>Time:</b> ${escapeHTML(a.appointment_time||"")}</p>
-          <span class="status">${escapeHTML(status.toUpperCase())}</span>
-          ${buttons}
-        </div>`;
-    }).join("");
+      else if(status==="accepted"){
+
+        buttons=`
+          <div class="actions">
+            <button class="complete"
+              onclick="updateStatus('${escapeHTML(a.id)}','completed',this)">
+              ✓ Mark Completed
+            </button>
+
+            <button class="reject"
+              onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">
+              Reject
+            </button>
+          </div>
+        `;
+
+      }
+
+      const booking=document.createElement("div");
+
+      booking.className="booking";
+
+      booking.innerHTML=`
+
+        <h3>${escapeHTML(a.customer_name||a.name||"Customer")}</h3>
+
+        <p class="muted">
+          📱 Mobile: ${escapeHTML(a.customer_mobile||a.mobile||"Not available")}
+        </p>
+
+        <p><b>Service:</b> ${escapeHTML(a.service||"")}</p>
+
+        <p><b>Date:</b> ${escapeHTML(a.appointment_date||"")}</p>
+
+        <p><b>Time:</b> ${escapeHTML(a.appointment_time||"")}</p>
+
+        <span class="status ${escapeHTML(status)}">
+          ${escapeHTML(status.toUpperCase())}
+        </span>
+
+        ${buttons}
+
+      `;
+
+      list.appendChild(booking);
+
+    });
 
   }catch(error){
-    list.innerHTML='<p class="empty">'+escapeHTML(error.message)+'</p>';
+
+    list.innerHTML="";
+
+    const p=document.createElement("p");
+    p.className="empty";
+    p.textContent=error.message;
+
+    list.appendChild(p);
+
   }
+
 }
 
-async function updateStatus(id,status){
-  if(!checkLogin())return;
+async function updateStatus(id,status,button){
+
+  if(!checkLogin()) return;
 
   const labels={
     accepted:"Accept",
@@ -196,30 +396,64 @@ async function updateStatus(id,status){
     completed:"Complete"
   };
 
-  if(!confirm("Kya aap appointment "+labels[status]+" karna chahte hain?"))return;
+  if(!confirm("Kya aap appointment "+labels[status]+" karna chahte hain?")){
+
+    return;
+
+  }
+
+  if(button){
+
+    button.disabled=true;
+    button.textContent="Updating...";
+
+  }
 
   try{
-    const response=await fetch("/api/barber/appointments/"+encodeURIComponent(id),{
-      method:"PATCH",
-      headers:authHeaders(),
-      body:JSON.stringify({status:status})
-    });
+
+    const response=await fetch(
+      "/api/barber/appointments/"+encodeURIComponent(id),
+      {
+        method:"PATCH",
+        headers:authHeaders(),
+        body:JSON.stringify({status:status})
+      }
+    );
 
     const data=await response.json();
 
-    if(!response.ok||!data.success){
+    if(!response.ok || !data.success){
+
       throw new Error(data.message||"Status update nahi ho paya.");
+
     }
 
-    showMessage("Appointment status successfully update ho gaya!","success");
-    loadAppointments();
+    showMessage(
+      "Appointment successfully "+labels[status].toLowerCase()+" ho gayi!",
+      "success"
+    );
+
+    await loadAppointments();
 
   }catch(error){
+
     showMessage(error.message);
+
+    if(button){
+
+      button.disabled=false;
+
+      button.textContent=labels[status];
+
+    }
+
   }
+
 }
 
 loadAppointments();
+
 </script>
+
 </body>
 </html>
