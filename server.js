@@ -737,6 +737,44 @@ app.patch(
     }
 );
 
+// CUSTOMER GETS ALL THEIR REVIEWS
+app.get(
+    "/api/my-reviews",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT
+                    r.id,
+                    r.appointment_id,
+                    r.barber_id,
+                    r.rating,
+                    r.feedback,
+                    r.created_at,
+                    b.shop_name
+                FROM reviews r
+                LEFT JOIN barbers b ON b.id = r.barber_id
+                WHERE r.customer_id = $1
+                ORDER BY r.created_at DESC
+            `, [req.user.id]);
+
+            res.json({
+                success: true,
+                reviews: result.rows
+            });
+
+        } catch (error) {
+            console.error("MY REVIEWS ERROR:", error);
+
+            res.status(500).json({
+                success: false,
+                message: "Could not load your reviews"
+            });
+        }
+    }
+);
+
 // CUSTOMER SUBMIT REVIEW
 app.post(
     "/api/reviews",
