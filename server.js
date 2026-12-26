@@ -10,7 +10,7 @@ require("dotenv").config();
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "5mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const pool = new Pool({
@@ -65,7 +65,10 @@ async function setupDatabase() {
         ALTER TABLE barbers
         ADD COLUMN IF NOT EXISTS verification_status VARCHAR(20) DEFAULT 'pending'
     `);
-
+await pool.query(`
+    ALTER TABLE barbers
+    ADD COLUMN IF NOT EXISTS shop_photo TEXT
+`);
     await pool.query(`
         UPDATE barbers
         SET verification_status =
