@@ -236,15 +236,16 @@ app.post("/api/register", async (req, res) => {
         if (role === "barber") {
             await client.query(
                 `INSERT INTO barbers
-                 (user_id, shop_name, address, city, services)
-                 VALUES ($1, $2, $3, $4, $5)`,
+ (user_id, shop_name, address, city, services, shop_photo)
+ VALUES ($1, $2, $3, $4, $5, $6)`,
                 [
-                    user.id,
-                    shop_name,
-                    address,
-                    city,
-                    JSON.stringify(Array.isArray(services) ? services : [])
-                ]
+    user.id,
+    shop_name,
+    address,
+    city,
+    JSON.stringify(Array.isArray(services) ? services : []),
+    shop_photo || null
+]
             );
         }
 
