@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOUR BARBER - Admin Setup</title>
+<style>
+*{box-sizing:border-box}
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#101827;
+    color:white;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+}
+.card{
+    background:#1e293b;
+    padding:28px;
+    width:100%;
+    max-width:420px;
+    border-radius:16px;
+}
+h2{text-align:center;color:#f5c542}
+p{color:#cbd5e1;text-align:center}
+input{
+    width:100%;
+    padding:13px;
+    margin:9px 0;
+    border:1px solid #475569;
+    border-radius:8px;
+    background:#0f172a;
+    color:white;
+}
+button{
+    width:100%;
+    padding:14px;
+    background:#eab308;
+    color:#111827;
+    font-weight:bold;
+    border:0;
+    border-radius:8px;
+    margin-top:12px;
+    cursor:pointer;
+}
+#message{margin-top:15px;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>YOUR BARBER</h2>
+<p>Create Your First Admin Account</p>
+
+<form id="adminForm">
+<input id="name" placeholder="Admin Name" required>
+<input id="mobile" placeholder="10 Digit Mobile Number" maxlength="10" inputmode="numeric" required>
+<input id="password" type="password" placeholder="Admin Password (Minimum 12 Characters)" required>
+<input id="setupKey" type="password" placeholder="Admin Setup Key" required>
+<button type="submit">CREATE ADMIN ACCOUNT</button>
+</form>
+
+<div id="message"></div>
+</div>
+
+<script>
+document.getElementById("adminForm").addEventListener("submit", async function(e){
+    e.preventDefault();
+
+    const message = document.getElementById("message");
+    const button = this.querySelector("button");
+    button.disabled = true;
+    message.textContent = "Please wait...";
+
+    try {
+        const response = await fetch("/api/admin/setup", {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json",
+                "x-admin-setup-key":document.getElementById("setupKey").value
+            },
+            body:JSON.stringify({
+                name:document.getElementById("name").value.trim(),
+                mobile:document.getElementById("mobile").value.trim(),
+                password:document.getElementById("password").value
+            })
+        });
+
+        const data = await response.json();
+
+        if(data.success){
+            message.textContent = "Admin account created successfully!";
+            message.style.color = "#4ade80";
+            this.reset();
+        }else{
+            message.textContent = data.message || "Admin creation failed";
+            message.style.color = "#f87171";
+        }
+    } catch(error) {
+        message.textContent = "Server connection error";
+        message.style.color = "#f87171";
+    }
+
+    button.disabled = false;
+});
+</script>
+</body>
+</html>
