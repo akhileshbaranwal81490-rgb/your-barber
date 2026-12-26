@@ -1,0 +1,13 @@
+
+{
+  "name": "your-barber",
+  "version": "1.0.0",
+  "description": "YOUR BARBER Appointment Booking App",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
