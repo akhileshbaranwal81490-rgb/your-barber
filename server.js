@@ -848,10 +848,12 @@ app.patch(
                 barber: result.rows[0]
             });
 
-        } catch (error) {
+                } catch (error) {
+            console.error("BARBER VERIFICATION ERROR:", error);
+
             res.status(500).json({
                 success: false,
-                message: "Could not update verification"
+                message: "Could not update verification: " + error.message
             });
         }
     }
