@@ -181,10 +181,10 @@ app.post("/api/register", async (req, res) => {
     const client = await pool.connect();
 
     try {
-        const {
-            name, mobile, password, role,
-            shop_name, address, city, services
-        } = req.body;
+       const {
+    name, mobile, password, role,
+    shop_name, address, city, services, shop_photo
+} = req.body;
 
         if (!name || !mobile || !password || !role) {
             return res.status(400).json({
