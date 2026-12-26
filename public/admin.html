@@ -1,0 +1,315 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOUR BARBER - Admin Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:#111827;color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header h2{margin:0;color:#f5c542}
+button{border:0;border-radius:7px;padding:10px 13px;cursor:pointer;font-weight:bold}
+.logout{background:#ef4444;color:white}
+main{max-width:1200px;margin:25px auto;padding:0 15px}
+.login{max-width:420px;margin:70px auto;background:white;padding:25px;border-radius:12px;box-shadow:0 4px 20px #0001}
+input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:7px;margin:8px 0}
+.primary{background:#111827;color:white;width:100%;padding:13px;margin-top:10px}
+.message{margin-top:12px;text-align:center}
+.hidden{display:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:20px 0}
+.card{background:white;padding:18px;border-radius:10px;box-shadow:0 2px 10px #0001}
+.card h3{margin:0;color:#64748b;font-size:14px}
+.card strong{font-size:28px;display:block;margin-top:10px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+.tabs button{background:#e2e8f0;color:#172033}
+.tabs button.active{background:#111827;color:white}
+.panel{background:white;padding:16px;border-radius:10px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #e2e8f0;font-size:13px}
+th{background:#f8fafc}
+.approve{background:#16a34a;color:white;margin:2px}
+.reject{background:#ef4444;color:white;margin:2px}
+.pending{background:#f59e0b;color:#111827}
+.block{background:#ef4444;color:white;margin:2px}
+.unblock{background:#16a34a;color:white;margin:2px}
+.refresh{background:#2563eb;color:white}
+.error{color:#dc2626}
+</style>
+</head>
+<body>
+
+<header>
+<h2>YOUR BARBER - ADMIN</h2>
+<div>
+<span id="adminName"></span>
+<button class="logout" onclick="logout()">Logout</button>
+</div>
+</header>
+
+<div id="loginBox" class="login">
+<h2>Admin Login</h2>
+<input id="mobile" maxlength="10" inputmode="numeric" placeholder="Admin Mobile Number">
+<input id="password" type="password" placeholder="Admin Password">
+<button class="primary" onclick="login()">LOGIN</button>
+<div id="loginMessage" class="message"></div>
+</div>
+
+<main id="dashboard" class="hidden">
+<h2>Admin Dashboard</h2>
+<button class="refresh" onclick="loadDashboard()">Refresh Data</button>
+
+<div class="cards">
+<div class="card"><h3>Total Customers</h3><strong id="customers">0</strong></div>
+<div class="card"><h3>Total Barbers</h3><strong id="barbers">0</strong></div>
+<div class="card"><h3>Pending Verification</h3><strong id="pending">0</strong></div>
+<div class="card"><h3>Verified Barbers</h3><strong id="verified">0</strong></div>
+<div class="card"><h3>Total Appointments</h3><strong id="appointments">0</strong></div>
+<div class="card"><h3>Pending Bookings</h3><strong id="pendingAppointments">0</strong></div>
+</div>
+
+<div class="tabs">
+<button class="active" onclick="showTab('barbers',this)">Barbers</button>
+<button onclick="showTab('customers',this)">Customers</button>
+<button onclick="showTab('appointments',this)">Appointments</button>
+</div>
+
+<div class="panel">
+<div id="barbersPanel">
+<h3>Barber Verification</h3>
+<table>
+<thead><tr>
+<th>ID</th><th>Shop</th><th>Owner</th><th>Mobile</th><th>City</th><th>Verification</th><th>Account</th><th>Action</th>
+</tr></thead>
+<tbody id="barbersTable"></tbody>
+</table>
+</div>
+
+<div id="customersPanel" class="hidden">
+<h3>Customer Management</h3>
+<table>
+<thead><tr>
+<th>ID</th><th>Name</th><th>Mobile</th><th>Account</th><th>Action</th>
+</tr></thead>
+<tbody id="customersTable"></tbody>
+</table>
+</div>
+
+<div id="appointmentsPanel" class="hidden">
+<h3>All Appointments</h3>
+<table>
+<thead><tr>
+<th>ID</th><th>Customer</th><th>Mobile</th><th>Shop</th><th>City</th><th>Date</th><th>Time</th><th>Service</th><th>Status</th>
+</tr></thead>
+<tbody id="appointmentsTable"></tbody>
+</table>
+</div>
+</div>
+<div id="dashboardMessage" class="message"></div>
+</main>
+
+<script>
+let token = sessionStorage.getItem("yourBarberAdminToken");
+let currentUser = null;
+
+function safe(value){
+    const div = document.createElement("div");
+    div.textContent = value == null ? "" : String(value);
+    return div.innerHTML;
+}
+
+async function api(url, options={}){
+    const response = await fetch(url,{
+        ...options,
+        headers:{
+            "Content-Type":"application/json",
+            "Authorization":"Bearer "+token,
+            ...(options.headers || {})
+        }
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.message || "Request failed");
+    return data;
+}
+
+async function login(){
+    const mobile = document.getElementById("mobile").value.trim();
+    const password = document.getElementById("password").value;
+    const msg = document.getElementById("loginMessage");
+    msg.textContent = "Please wait...";
+
+    try{
+        const response = await fetch("/api/login",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({mobile,password,role:"admin"})
+        });
+        const data = await response.json();
+
+        if(!response.ok) throw new Error(data.message || "Login failed");
+
+        token = data.token;
+        currentUser = data.user;
+        sessionStorage.setItem("yourBarberAdminToken",token);
+        sessionStorage.setItem("yourBarberAdminUser",JSON.stringify(currentUser));
+
+        openDashboard();
+    }catch(error){
+        msg.textContent = error.message;
+        msg.className = "message error";
+    }
+}
+
+function openDashboard(){
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    document.getElementById("adminName").textContent =
+        currentUser ? currentUser.name : "Admin";
+    loadDashboard();
+}
+
+function logout(){
+    sessionStorage.removeItem("yourBarberAdminToken");
+    sessionStorage.removeItem("yourBarberAdminUser");
+    token = null;
+    currentUser = null;
+    location.reload();
+}
+
+function showTab(tab,button){
+    ["barbers","customers","appointments"].forEach(name=>{
+        document.getElementById(name+"Panel").classList.toggle("hidden",name!==tab);
+    });
+    document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active");
+}
+
+async function loadDashboard(){
+    const msg = document.getElementById("dashboardMessage");
+    msg.textContent = "Loading...";
+    try{
+        const data = await api("/api/admin/summary");
+        const s = data.summary;
+        document.getElementById("customers").textContent = s.customers;
+        document.getElementById("barbers").textContent = s.barbers;
+        document.getElementById("pending").textContent = s.pending_barbers;
+        document.getElementById("verified").textContent = s.verified_barbers;
+        document.getElementById("appointments").textContent = s.appointments;
+        document.getElementById("pendingAppointments").textContent = s.pending_appointments;
+
+        await Promise.all([
+            loadBarbers(),
+            loadCustomers(),
+            loadAppointments()
+        ]);
+        msg.textContent = "Data updated successfully";
+        msg.className = "message";
+    }catch(error){
+        msg.textContent = error.message;
+        msg.className = "message error";
+        if(error.message.toLowerCase().includes("login") ||
+           error.message.toLowerCase().includes("session") ||
+           error.message.toLowerCase().includes("inactive")){
+            logout();
+        }
+    }
+}
+
+async function loadBarbers(){
+    const data = await api("/api/admin/barbers");
+    document.getElementById("barbersTable").innerHTML =
+        data.barbers.map(b=>`
+        <tr>
+        <td>${b.barber_id}</td>
+        <td>${safe(b.shop_name)}<br><small>${safe(b.address)}</small></td>
+        <td>${safe(b.name)}</td>
+        <td>${safe(b.mobile)}</td>
+        <td>${safe(b.city)}</td>
+        <td>${safe(b.verification_status)}</td>
+        <td>${b.is_active ? "Active" : "Blocked"}</td>
+        <td>
+        <button class="approve" onclick="verifyBarber(${b.barber_id},'verified')">Verify</button>
+        <button class="reject" onclick="verifyBarber(${b.barber_id},'rejected')">Reject</button>
+        <button class="pending" onclick="verifyBarber(${b.barber_id},'pending')">Pending</button>
+        <button class="${b.is_active?'block':'unblock'}"
+        onclick="changeUserStatus(${b.user_id},${!b.is_active})">
+        ${b.is_active?'Block':'Unblock'}
+        </button>
+        </td>
+        </tr>`).join("") || "<tr><td colspan='8'>No barbers found</td></tr>";
+}
+
+async function loadCustomers(){
+    const data = await api("/api/admin/customers");
+    document.getElementById("customersTable").innerHTML =
+        data.customers.map(c=>`
+        <tr>
+        <td>${c.id}</td>
+        <td>${safe(c.name)}</td>
+        <td>${safe(c.mobile)}</td>
+        <td>${c.is_active ? "Active" : "Blocked"}</td>
+        <td>
+        <button class="${c.is_active?'block':'unblock'}"
+        onclick="changeUserStatus(${c.id},${!c.is_active})">
+        ${c.is_active?'Block':'Unblock'}
+        </button>
+        </td>
+        </tr>`).join("") || "<tr><td colspan='5'>No customers found</td></tr>";
+}
+
+async function loadAppointments(){
+    const data = await api("/api/admin/appointments");
+    document.getElementById("appointmentsTable").innerHTML =
+        data.appointments.map(a=>`
+        <tr>
+        <td>${a.id}</td>
+        <td>${safe(a.customer_name)}</td>
+        <td>${safe(a.customer_mobile)}</td>
+        <td>${safe(a.shop_name)}</td>
+        <td>${safe(a.city)}</td>
+        <td>${safe(a.appointment_date)}</td>
+        <td>${safe(a.appointment_time)}</td>
+        <td>${safe(a.service)}</td>
+        <td>${safe(a.status)}</td>
+        </tr>`).join("") || "<tr><td colspan='9'>No appointments found</td></tr>";
+}
+
+async function verifyBarber(id,status){
+    if(!confirm("Change barber verification to "+status+"?")) return;
+    try{
+        await api("/api/admin/barbers/"+id+"/verification",{
+            method:"PATCH",
+            body:JSON.stringify({status})
+        });
+        await loadDashboard();
+    }catch(error){
+        alert(error.message);
+    }
+}
+
+async function changeUserStatus(id,is_active){
+    if(!confirm(is_active?"Unblock this account?":"Block this account?")) return;
+    try{
+        await api("/api/admin/users/"+id+"/status",{
+            method:"PATCH",
+            body:JSON.stringify({is_active})
+        });
+        await loadDashboard();
+    }catch(error){
+        alert(error.message);
+    }
+}
+
+try{
+    const savedUser = sessionStorage.getItem("yourBarberAdminUser");
+    if(token && savedUser){
+        currentUser = JSON.parse(savedUser);
+        openDashboard();
+    }
+}catch(error){
+    logout();
+}
+</script>
+</body>
+</html>
