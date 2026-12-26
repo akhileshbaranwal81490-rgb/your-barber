@@ -883,6 +883,7 @@ app.post(
 );
 
 // CUSTOMER APPOINTMENT HISTORY
+
 app.get(
     "/api/my-appointments",
     authenticate,
@@ -890,10 +891,16 @@ app.get(
     async (req, res) => {
         try {
             const result = await pool.query(`
-                SELECT a.*, b.shop_name, b.city
+                SELECT
+                    a.*,
+                    b.shop_name,
+                    b.city,
+                    r.id AS review_id
                 FROM appointments a
-                JOIN barbers b ON b.id=a.barber_id
-                WHERE a.customer_id=$1
+                JOIN barbers b ON b.id = a.barber_id
+                LEFT JOIN reviews r
+                    ON r.appointment_id = a.id
+                WHERE a.customer_id = $1
                 ORDER BY a.created_at DESC
             `, [req.user.id]);
 
@@ -903,7 +910,7 @@ app.get(
             });
 
         } catch (error) {
-            console.error(error);
+            console.error("MY APPOINTMENTS ERROR:", error);
 
             res.status(500).json({
                 success: false,
@@ -912,6 +919,7 @@ app.get(
         }
     }
 );
+
 
 // ADMIN DASHBOARD SUMMARY
 app.get(
