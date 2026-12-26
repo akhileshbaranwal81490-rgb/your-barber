@@ -356,7 +356,11 @@ async function loadAppointments(){
 
         <p><b>Service:</b> ${escapeHTML(a.service||"")}</p>
 
-        <p><b>Date:</b> ${escapeHTML(a.appointment_date||"")}</p>
+        <p><b>Date:</b> ${(() => {
+  const d = String(a.appointment_date || "").substring(0, 10);
+  const p = d.split("-");
+  return escapeHTML(p.length === 3 ? p[2] + "-" + p[1] + "-" + p[0] : d);
+})()}</p>
 
         <p><b>Time:</b> ${escapeHTML(a.appointment_time||"")}</p>
 
