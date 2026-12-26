@@ -24,7 +24,10 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY;
 
 // DATABASE SETUP
+
 async function setupDatabase() {
+
+    // 1. USERS TABLE
     await pool.query(`
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
@@ -42,30 +45,21 @@ async function setupDatabase() {
         ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE
     `);
 
-   await pool.query(`
-    CREATE TABLE IF NOT EXISTS reviews (
-        id SERIAL PRIMARY KEY,
-        appointment_id INTEGER UNIQUE REFERENCES appointments(id),
-        customer_id INTEGER REFERENCES users(id),
-        barber_id INTEGER REFERENCES barbers(id),
-        rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-        feedback TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-`);
 
-await pool.query(`
-    ALTER TABLE reviews
-    ADD COLUMN IF NOT EXISTS appointment_id INTEGER
-    REFERENCES appointments(id)
-`);
-
-await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS
-    reviews_appointment_unique
-    ON reviews(appointment_id)
-    WHERE appointment_id IS NOT NULL
-`);
+    // 2. BARBERS TABLE
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS barbers (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER UNIQUE REFERENCES users(id),
+            shop_name VARCHAR(150) NOT NULL,
+            address TEXT NOT NULL,
+            city VARCHAR(100) NOT NULL,
+            services JSONB DEFAULT '[]'::jsonb,
+            verified BOOLEAN DEFAULT FALSE,
+            verification_status VARCHAR(20) DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
 
     await pool.query(`
         ALTER TABLE barbers
@@ -88,6 +82,8 @@ await pool.query(`
         WHERE verification_status IS NULL
     `);
 
+
+    // 3. APPOINTMENTS TABLE
     await pool.query(`
         CREATE TABLE IF NOT EXISTS appointments (
             id SERIAL PRIMARY KEY,
@@ -101,16 +97,33 @@ await pool.query(`
         )
     `);
 
+
+    // 4. REVIEWS TABLE
     await pool.query(`
         CREATE TABLE IF NOT EXISTS reviews (
             id SERIAL PRIMARY KEY,
+            appointment_id INTEGER UNIQUE REFERENCES appointments(id),
             customer_id INTEGER REFERENCES users(id),
             barber_id INTEGER REFERENCES barbers(id),
-            rating INTEGER CHECK (rating BETWEEN 1 AND 5),
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
             feedback TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     `);
+
+    await pool.query(`
+        ALTER TABLE reviews
+        ADD COLUMN IF NOT EXISTS appointment_id INTEGER
+        REFERENCES appointments(id)
+    `);
+
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS
+        reviews_appointment_unique
+        ON reviews(appointment_id)
+        WHERE appointment_id IS NOT NULL
+    `);
+
 
     console.log("YOUR BARBER Database Ready");
 }
