@@ -133,7 +133,30 @@ label{font-weight:bold;font-size:14px}
 
 <div id="message" class="msg"></div>
 
+
 <section class="panel">
+  <h2>Find Your Barber</h2>
+  <p class="muted">
+    Shop name, mohalla, road, area, city ya address ke kisi bhi shabd se barber khojiye.
+  </p>
+
+  <div class="searchrow">
+    <div>
+      <label for="city">Search by Name, Area or Full Address</label>
+      <input
+        id="city"
+        type="text"
+        placeholder="Jaise: Gomti Nagar, Hazratganj, Aliganj, Lucknow..."
+      >
+    </div>
+    <button onclick="loadBarbers()">Search Barber</button>
+  </div>
+
+  <div id="barberList" class="barbers">
+    <p class="empty">Barber list load ho rahi hai...</p>
+  </div>
+</section>
+
   <h2>Find Your Barber</h2>
   <p class="muted">Apne city ka naam likhkar verified barber shops dekhiye.</p>
 
