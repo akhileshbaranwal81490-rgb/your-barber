@@ -312,7 +312,171 @@ function updateCounts(appointments){
     appointments.filter(a=>String(a.status).toLowerCase()==="completed").length;
 
 }
+let profilePhotoData = null;
 
+document.getElementById("profilePhoto").addEventListener("change", function(){
+
+    const file = this.files[0];
+
+    if(!file) return;
+
+    if(!file.type.startsWith("image/")){
+        alert("Please select a valid image");
+        this.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = function(e){
+
+        const img = new Image();
+
+        img.onload = function(){
+
+            const canvas = document.createElement("canvas");
+
+            const maxSize = 1000;
+
+            let width = img.width;
+            let height = img.height;
+
+            if(width > height && width > maxSize){
+                height = Math.round(height * maxSize / width);
+                width = maxSize;
+            }else if(height > maxSize){
+                width = Math.round(width * maxSize / height);
+                height = maxSize;
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+
+            canvas.getContext("2d").drawImage(img,0,0,width,height);
+
+            profilePhotoData = canvas.toDataURL("image/jpeg",0.75);
+
+            document.getElementById("myShopPhoto").src = profilePhotoData;
+
+        };
+
+        img.src = e.target.result;
+
+    };
+
+    reader.readAsDataURL(file);
+
+});
+  async function loadShopProfile(){
+
+    if(!checkLogin()) return;
+
+    try{
+
+        const response = await fetch("/api/barbers?search=", {
+            headers: authHeaders()
+        });
+
+        const data = await response.json();
+
+        if(!response.ok || !data.success){
+            throw new Error(data.message || "Profile load nahi hui");
+        }
+
+        const user = JSON.parse(
+            localStorage.getItem("yourBarberUser") ||
+            sessionStorage.getItem("yourBarberUser") ||
+            "{}"
+        );
+
+        const profile = (data.barbers || []).find(function(b){
+            return String(b.user_id) === String(user.id);
+        });
+
+        if(!profile) return;
+
+        document.getElementById("profileShopName").value = profile.shop_name || "";
+        document.getElementById("profileAddress").value = profile.address || "";
+        document.getElementById("profileCity").value = profile.city || "";
+
+        const services = Array.isArray(profile.services) ? profile.services : [];
+
+        document.getElementById("profileServices").value =
+            services.map(function(s){
+                return typeof s === "string" ? s : (s.name || s.service || "");
+            }).filter(Boolean).join(", ");
+
+        if(profile.shop_photo){
+            document.getElementById("myShopPhoto").src = profile.shop_photo;
+        }
+
+    }catch(error){
+        showMessage(error.message);
+    }
+
+}
+
+async function saveShopProfile(){
+
+    if(!checkLogin()) return;
+
+    const button = document.querySelector(
+        'button[onclick="saveShopProfile()"]'
+    );
+
+    const payload = {
+        shop_name: document.getElementById("profileShopName").value.trim(),
+        address: document.getElementById("profileAddress").value.trim(),
+        city: document.getElementById("profileCity").value.trim(),
+        services: document.getElementById("profileServices").value
+            .split(",")
+            .map(s => s.trim())
+            .filter(Boolean)
+    };
+
+    if(!payload.shop_name || !payload.address || !payload.city || !payload.services.length){
+        showMessage("Please sabhi shop details bhariye.");
+        return;
+    }
+
+    if(profilePhotoData){
+        payload.shop_photo = profilePhotoData;
+    }
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try{
+
+        const response = await fetch("/api/barber/profile", {
+            method: "PATCH",
+            headers: authHeaders(),
+            body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+
+        if(!response.ok || !data.success){
+            throw new Error(data.message || "Profile save nahi hui");
+        }
+
+        showMessage("Shop profile successfully update ho gayi!", "success");
+
+        profilePhotoData = null;
+        document.getElementById("profilePhoto").value = "";
+
+    }catch(error){
+
+        showMessage(error.message);
+
+    }finally{
+
+        button.disabled = false;
+        button.textContent = "Save Shop Profile";
+
+    }
+
+}
 async function loadAppointments(){
 
   if(!checkLogin()) return;
