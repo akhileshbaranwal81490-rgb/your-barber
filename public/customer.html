@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -22,6 +22,18 @@ label{font-weight:bold;font-size:14px}
 .searchrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
 .barbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:15px;margin-top:18px}
 .barber{border:1px solid #e2e6ed;border-radius:12px;padding:18px;background:#fff}
+
+/* BARBER SHOP PHOTO 4:3 */
+.barber img{
+width:100%;
+aspect-ratio:4 / 3;
+height:auto;
+object-fit:cover;
+display:block;
+border-radius:12px;
+margin-bottom:12px;
+}
+
 .barber h3{margin:0 0 8px;color:#142747}
 .muted{color:#667085;font-size:14px;line-height:1.6}
 .status{display:inline-block;padding:6px 10px;border-radius:20px;background:#fff2d8;color:#805400;font-size:12px;font-weight:bold}
@@ -206,15 +218,12 @@ const services=getServices(b.services);
 
 const card=document.createElement("div");
 card.className="barber";
-const photo=document.createElement("img");
 
-photo.src=b.shop_photo||"https://placehold.co/400x250?text=Barber+Shop";
+const photo=document.createElement("img");
+photo.src=b.shop_photo||"https://placehold.co/400x300?text=Barber+Shop";
 photo.alt="Shop Photo";
-photo.style.width="100%";
-photo.style.height="190px";
-photo.style.objectFit="cover";
-photo.style.borderRadius="12px";
-photo.style.marginBottom="12px";
+photo.loading="lazy";
+
 const heading=document.createElement("h3");
 heading.textContent=b.shop_name||"Barber Shop";
 
@@ -551,3 +560,4 @@ loadAppointments();
 
 </body>
 </html>
+```
