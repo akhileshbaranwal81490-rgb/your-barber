@@ -301,7 +301,7 @@ async function loadBarbers(){
   try{
 
     const response=await fetch(
-      API+"/api/barbers?city="+encodeURIComponent(city)
+      API+"API+"/api/barbers?search="+encodeURIComponent(city)"+encodeURIComponent(city)
     );
 
     const data=await response.json();
