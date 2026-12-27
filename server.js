@@ -1483,6 +1483,116 @@ app.post(
         }
     }
 );
+        // VERIFY PASSWORD RESET OTP
+app.post("/api/password-reset/verify", async (req, res) => {
+    try {
+        const { mobile, role, otp } = req.body;
+
+        if (!mobile || !role || !otp) {
+            return res.status(400).json({
+                message: "All fields are required"
+            });
+        }
+
+        if (!/^\d{6}$/.test(String(otp))) {
+            return res.status(400).json({
+                message: "Enter a valid 6 digit OTP"
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT pr.id, pr.otp_hash, pr.expires_at,
+                    pr.attempts, u.id AS user_id
+             FROM password_reset_requests pr
+             JOIN users u ON u.id = pr.user_id
+             WHERE u.mobile = $1
+               AND u.role = $2
+               AND pr.status = 'pending'
+             ORDER BY pr.created_at DESC
+             LIMIT 1`,
+            [mobile, role]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(400).json({
+                message: "Invalid or expired OTP"
+            });
+        }
+
+        const request = result.rows[0];
+
+        if (
+            !request.otp_hash ||
+            !request.expires_at ||
+            new Date(request.expires_at) <= new Date()
+        ) {
+            return res.status(400).json({
+                message: "OTP expired. Please request a new OTP."
+            });
+        }
+
+        if (request.attempts >= 5) {
+            return res.status(429).json({
+                message: "Too many attempts. Please request a new OTP."
+            });
+        }
+
+        const isValid = await bcrypt.compare(
+            String(otp),
+            request.otp_hash
+        );
+
+        if (!isValid) {
+            await pool.query(
+                `UPDATE password_reset_requests
+                 SET attempts = attempts + 1,
+                     otp_hash = CASE
+                         WHEN attempts + 1 >= 5 THEN NULL
+                         ELSE otp_hash
+                     END
+                 WHERE id = $1`,
+                [request.id]
+            );
+
+            return res.status(400).json({
+                message: "Incorrect OTP"
+            });
+        }
+
+        // OTP is consumed. Only this request can now reset the password.
+        await pool.query(
+            `UPDATE password_reset_requests
+             SET status = 'verified',
+                 otp_hash = NULL,
+                 expires_at = NOW() + INTERVAL '10 minutes'
+             WHERE id = $1 AND status = 'pending'`,
+            [request.id]
+        );
+
+        const resetToken = jwt.sign(
+            {
+                userId: request.user_id,
+                requestId: request.id,
+                purpose: "password_reset"
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: "10m" }
+        );
+
+        res.json({
+            success: true,
+            message: "OTP verified successfully",
+            resetToken
+        });
+
+    } catch (error) {
+        console.error("Verify OTP Error:", error);
+
+        res.status(500).json({
+            message: "Unable to verify OTP"
+        });
+    }
+});
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
