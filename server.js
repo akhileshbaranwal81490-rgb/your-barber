@@ -1321,6 +1321,72 @@ app.post("/api/change-password", authenticate, async (req, res) => {
         });
     }
 });
+        // FORGOT PASSWORD REQUEST API
+app.post("/api/password-reset/request", async (req, res) => {
+    try {
+        const { mobile, role } = req.body;
+
+        if (!mobile || !role) {
+            return res.status(400).json({
+                message: "Mobile number and role are required"
+            });
+        }
+
+        if (!["customer", "barber"].includes(role)) {
+            return res.status(400).json({
+                message: "Invalid account type"
+            });
+        }
+
+        const userResult = await pool.query(
+            "SELECT id FROM users WHERE mobile = $1 AND role = $2 AND is_active = true",
+            [mobile, role]
+        );
+
+        // Account exists: create or refresh a pending request.
+        if (userResult.rows.length > 0) {
+            const userId = userResult.rows[0].id;
+
+            const existing = await pool.query(
+                `SELECT id FROM password_reset_requests
+                 WHERE user_id = $1 AND status = 'pending'
+                 ORDER BY created_at DESC LIMIT 1`,
+                [userId]
+            );
+
+            if (existing.rows.length > 0) {
+                await pool.query(
+                    `UPDATE password_reset_requests
+                     SET otp_hash = NULL,
+                         expires_at = NULL,
+                         attempts = 0,
+                         created_at = CURRENT_TIMESTAMP
+                     WHERE id = $1`,
+                    [existing.rows[0].id]
+                );
+            } else {
+                await pool.query(
+                    `INSERT INTO password_reset_requests (user_id)
+                     VALUES ($1)`,
+                    [userId]
+                );
+            }
+        }
+
+        // Same response whether the account exists or not.
+        res.json({
+            success: true,
+            message: "If the account exists, your password reset request has been received. Please contact support."
+        });
+
+    } catch (error) {
+        console.error("Password Reset Request Error:", error);
+
+        res.status(500).json({
+            message: "Server error. Please try again."
+        });
+    }
+});
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
