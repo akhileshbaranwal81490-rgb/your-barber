@@ -111,7 +111,24 @@ await pool.query(`
         ON reviews(appointment_id)
         WHERE appointment_id IS NOT NULL
     `);
+// PASSWORD RESET REQUESTS TABLE
+await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_reset_requests (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        otp_hash TEXT,
+        expires_at TIMESTAMP,
+        attempts INTEGER DEFAULT 0,
+        status VARCHAR(20) DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+`);
 
+await pool.query(`
+    CREATE INDEX IF NOT EXISTS
+    password_reset_requests_user_idx
+    ON password_reset_requests(user_id)
+`);
     console.log("YOUR BARBER Database Ready");
 }
 
