@@ -1,17 +1,19 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
-<head>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER</title>
-  <link rel="manifest" href="/manifest.json">
+
+<link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#101010">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="shortcut icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="shortcut icon" href="/icons/icon.svg" type="image/svg+xml">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="YOUR BARBER">
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial;background:#101010;color:white}
@@ -28,8 +30,8 @@ nav a{color:white;text-decoration:none;margin-left:20px}
 .card h3{color:#d6ae62}
 input{width:100%;padding:13px;margin:8px 0;background:#292929;color:white;border:1px solid #555;border-radius:6px}
 footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #333}
-.smalllink{color:#d6ae62;display:inline-block;margin-top:12px}
-#message{color:#ffb5a9;margin:12px 0}
+.smalllink{color:#d6ae62;display:inline-block;margin-top:12px;cursor:pointer}
+#message{color:#ffb5a9;margin:12px 0;text-align:center}
 .hidden{display:none}
 @media(max-width:600px){
 header{flex-wrap:wrap;gap:12px}
@@ -38,6 +40,7 @@ nav a{margin-left:10px}
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -47,9 +50,7 @@ nav a{margin-left:10px}
 <a href="#services">Services</a>
 <a href="#search">Find Barber</a>
 <a href="#login">Login</a>
-  <button class="btn" id="installAppButton"
-style="display:none;margin-left:15px"
-onclick="installYourBarber()">Install App</button>
+<button class="btn" id="installAppButton" style="display:none;margin-left:15px" onclick="installYourBarber()">Install App</button>
 </nav>
 </header>
 
@@ -101,6 +102,7 @@ onclick="installYourBarber()">Install App</button>
 <input id="cpassword" type="password" placeholder="Password">
 <button class="btn" onclick="login('customer')">Customer Login</button>
 <p><a class="smalllink" href="/register.html?role=customer">New Customer? Register Here</a></p>
+<p><a class="smalllink" onclick="showForgotPassword('customer')">Forgot Password?</a></p>
 <button class="btn" onclick="backToOptions()">Back</button>
 </div>
 
@@ -110,7 +112,33 @@ onclick="installYourBarber()">Install App</button>
 <input id="bpassword" type="password" placeholder="Password">
 <button class="btn" onclick="login('barber')">Barber Login</button>
 <p><a class="smalllink" href="/register.html">New Barber? Register Your Shop</a></p>
+<p><a class="smalllink" onclick="showForgotPassword('barber')">Forgot Password?</a></p>
 <button class="btn" onclick="backToOptions()">Back</button>
+</div>
+
+<!-- FORGOT PASSWORD SECTION -->
+<div id="forgotForm" class="card hidden" style="max-width:450px;margin:20px auto">
+<h3>Forgot Password</h3>
+<p id="forgotRoleText">Reset your password</p>
+
+<div id="forgotStep1">
+<input id="forgotMobile" placeholder="Registered Mobile Number" inputmode="numeric">
+<button class="btn" onclick="requestResetOTP()">Request OTP</button>
+</div>
+
+<div id="forgotStep2" class="hidden">
+<p>अपनी टीम से प्राप्त 6 digit OTP यहाँ डालें।</p>
+<input id="forgotOTP" placeholder="Enter 6 Digit OTP" inputmode="numeric" maxlength="6">
+<button class="btn" onclick="verifyResetOTP()">Verify OTP</button>
+</div>
+
+<div id="forgotStep3" class="hidden">
+<input id="resetNewPassword" type="password" placeholder="New Password (Minimum 8 characters)">
+<input id="resetConfirmPassword" type="password" placeholder="Confirm New Password">
+<button class="btn" onclick="completePasswordReset()">Set New Password</button>
+</div>
+
+<button class="btn" onclick="backFromForgot()">Back to Login</button>
 </div>
 
 <p style="text-align:center;margin-top:25px">
@@ -121,10 +149,14 @@ onclick="installYourBarber()">Install App</button>
 <footer>© 2026 YOUR BARBER | All Rights Reserved</footer>
 
 <script>
+let forgotRole = "";
+let resetToken = "";
+
 function showLogin(role){
 document.getElementById('loginOptions').classList.add('hidden');
 document.getElementById('customerForm').classList.add('hidden');
 document.getElementById('barberForm').classList.add('hidden');
+document.getElementById('forgotForm').classList.add('hidden');
 document.getElementById('message').textContent='';
 
 if(role==='customer'){
@@ -138,7 +170,152 @@ function backToOptions(){
 document.getElementById('loginOptions').classList.remove('hidden');
 document.getElementById('customerForm').classList.add('hidden');
 document.getElementById('barberForm').classList.add('hidden');
+document.getElementById('forgotForm').classList.add('hidden');
 document.getElementById('message').textContent='';
+}
+
+function showForgotPassword(role){
+forgotRole=role;
+resetToken="";
+
+document.getElementById('loginOptions').classList.add('hidden');
+document.getElementById('customerForm').classList.add('hidden');
+document.getElementById('barberForm').classList.add('hidden');
+document.getElementById('forgotForm').classList.remove('hidden');
+
+document.getElementById('forgotRoleText').textContent=
+role==='customer'?'Customer Password Reset':'Barber Password Reset';
+
+document.getElementById('forgotMobile').value=
+document.getElementById(role==='customer'?'cmobile':'bmobile').value.trim();
+
+document.getElementById('forgotOTP').value='';
+document.getElementById('resetNewPassword').value='';
+document.getElementById('resetConfirmPassword').value='';
+
+document.getElementById('forgotStep1').classList.remove('hidden');
+document.getElementById('forgotStep2').classList.add('hidden');
+document.getElementById('forgotStep3').classList.add('hidden');
+document.getElementById('message').textContent='';
+}
+
+function backFromForgot(){
+document.getElementById('forgotForm').classList.add('hidden');
+document.getElementById('message').textContent='';
+showLogin(forgotRole);
+}
+
+async function requestResetOTP(){
+const mobile=document.getElementById('forgotMobile').value.trim();
+const message=document.getElementById('message');
+
+if(!/^[0-9]{10}$/.test(mobile)){
+message.textContent='Please enter a valid 10 digit mobile number.';
+return;
+}
+
+message.textContent='Sending password reset request...';
+
+try{
+const r=await fetch('/api/password-reset/request',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({mobile,role:forgotRole})
+});
+
+const data=await r.json();
+
+if(!r.ok||!data.success){
+message.textContent=data.message||'Unable to submit request.';
+return;
+}
+
+document.getElementById('forgotStep1').classList.add('hidden');
+document.getElementById('forgotStep2').classList.remove('hidden');
+message.textContent='Request submitted. Please contact our team for your OTP.';
+}catch(e){
+message.textContent='Server Error. Please try again.';
+}
+}
+
+async function verifyResetOTP(){
+const mobile=document.getElementById('forgotMobile').value.trim();
+const otp=document.getElementById('forgotOTP').value.trim();
+const message=document.getElementById('message');
+
+if(!/^[0-9]{6}$/.test(otp)){
+message.textContent='Please enter a valid 6 digit OTP.';
+return;
+}
+
+message.textContent='Verifying OTP...';
+
+try{
+const r=await fetch('/api/password-reset/verify',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({mobile,role:forgotRole,otp})
+});
+
+const data=await r.json();
+
+if(!r.ok||!data.success){
+message.textContent=data.message||'Invalid or expired OTP.';
+return;
+}
+
+resetToken=data.resetToken;
+document.getElementById('forgotStep2').classList.add('hidden');
+document.getElementById('forgotStep3').classList.remove('hidden');
+message.textContent='OTP verified. Please set your new password.';
+}catch(e){
+message.textContent='Server Error. Please try again.';
+}
+}
+
+async function completePasswordReset(){
+const newPassword=document.getElementById('resetNewPassword').value;
+const confirmPassword=document.getElementById('resetConfirmPassword').value;
+const message=document.getElementById('message');
+
+if(newPassword.length<8){
+message.textContent='Password must be at least 8 characters.';
+return;
+}
+
+if(newPassword!==confirmPassword){
+message.textContent='Passwords do not match.';
+return;
+}
+
+if(!resetToken){
+message.textContent='Please verify OTP first.';
+return;
+}
+
+message.textContent='Updating password...';
+
+try{
+const r=await fetch('/api/password-reset/complete',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({resetToken,newPassword,confirmPassword})
+});
+
+const data=await r.json();
+
+if(!r.ok||!data.success){
+message.textContent=data.message||'Unable to reset password.';
+return;
+}
+
+resetToken="";
+document.getElementById('forgotForm').classList.add('hidden');
+document.getElementById('loginOptions').classList.remove('hidden');
+message.textContent='Password changed successfully. Please login with your new password.';
+}catch(e){
+message.textContent='Server Error. Please try again.';
+}
 }
 
 async function login(role){
@@ -228,40 +405,40 @@ results.innerHTML='<p>Server Error. Please try again.</p>';
 
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("/service-worker.js")
-      .catch(function (error) {
-        console.log("Service Worker Error:", error);
-      });
-  });
+window.addEventListener("load", function () {
+navigator.serviceWorker.register("/service-worker.js")
+.catch(function (error) {
+console.log("Service Worker Error:", error);
+});
+});
 }
 
 let deferredInstallPrompt = null;
 
 window.addEventListener("beforeinstallprompt", function(event) {
-  event.preventDefault();
-  deferredInstallPrompt = event;
+event.preventDefault();
+deferredInstallPrompt = event;
 
-  const installButton = document.getElementById("installAppButton");
-  if (installButton) {
-    installButton.style.display = "inline-block";
-  }
+const installButton = document.getElementById("installAppButton");
+if (installButton) {
+installButton.style.display = "inline-block";
+}
 });
 
 async function installYourBarber() {
-  if (!deferredInstallPrompt) {
-    alert("Chrome के तीन डॉट खोलें और Install app या Add to Home screen चुनें।");
-    return;
-  }
+if (!deferredInstallPrompt) {
+alert("Chrome के तीन डॉट खोलें और Install app या Add to Home screen चुनें।");
+return;
+}
 
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
+deferredInstallPrompt.prompt();
+await deferredInstallPrompt.userChoice;
+deferredInstallPrompt = null;
 
-  const installButton = document.getElementById("installAppButton");
-  if (installButton) {
-    installButton.style.display = "none";
-  }
+const installButton = document.getElementById("installAppButton");
+if (installButton) {
+installButton.style.display = "none";
+}
 }
 </script>
 
