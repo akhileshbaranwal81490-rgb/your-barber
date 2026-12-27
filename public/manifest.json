@@ -1,0 +1,21 @@
+
+{
+  "id": "/",
+  "name": "YOUR BARBER",
+  "short_name": "YOUR BARBER",
+  "description": "Find Your Barber. Book Your Style.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101010",
+  "theme_color": "#101010",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
