@@ -1387,6 +1387,44 @@ app.post("/api/password-reset/request", async (req, res) => {
         });
     }
 });
+        // ADMIN - VIEW PASSWORD RESET REQUESTS
+app.get(
+    "/api/admin/password-reset/requests",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const result = await pool.query(`
+                SELECT
+                    pr.id AS request_id,
+                    u.id AS user_id,
+                    u.name,
+                    u.mobile,
+                    u.role,
+                    pr.status,
+                    pr.created_at,
+                    pr.expires_at
+                FROM password_reset_requests pr
+                JOIN users u ON u.id = pr.user_id
+                WHERE pr.status = 'pending'
+                ORDER BY pr.created_at DESC
+                LIMIT 100
+            `);
+
+            res.json({
+                success: true,
+                requests: result.rows
+            });
+
+        } catch (error) {
+            console.error("Admin Password Reset Requests Error:", error);
+
+            res.status(500).json({
+                message: "Unable to load password reset requests"
+            });
+        }
+    }
+);
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
