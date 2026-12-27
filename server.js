@@ -1425,6 +1425,64 @@ app.get(
         }
     }
 );
+        // ADMIN - GENERATE PASSWORD RESET OTP
+app.post(
+    "/api/admin/password-reset/requests/:id/generate-otp",
+    authenticate,
+    adminOnly,
+    async (req, res) => {
+        try {
+            const requestId = Number(req.params.id);
+
+            if (!Number.isInteger(requestId) || requestId <= 0) {
+                return res.status(400).json({
+                    message: "Invalid request ID"
+                });
+            }
+
+            const result = await pool.query(
+                `SELECT id, user_id
+                 FROM password_reset_requests
+                 WHERE id = $1 AND status = 'pending'`,
+                [requestId]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Pending request not found"
+                });
+            }
+
+            const otp = crypto.randomInt(100000, 1000000).toString();
+
+            const otpHash = await bcrypt.hash(otp, 10);
+
+            await pool.query(
+                `UPDATE password_reset_requests
+                 SET otp_hash = $1,
+                     expires_at = NOW() + INTERVAL '5 minutes',
+                     attempts = 0
+                 WHERE id = $2`,
+                [otpHash, requestId]
+            );
+
+            // OTP is returned only to the authenticated admin.
+            res.json({
+                success: true,
+                message: "OTP generated. Tell this OTP to the customer by phone.",
+                otp: otp,
+                expiresIn: "5 minutes"
+            });
+
+        } catch (error) {
+            console.error("Generate OTP Error:", error);
+
+            res.status(500).json({
+                message: "Unable to generate OTP"
+            });
+        }
+    }
+);
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
