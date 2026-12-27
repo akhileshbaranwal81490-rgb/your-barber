@@ -1593,6 +1593,111 @@ app.post("/api/password-reset/verify", async (req, res) => {
         });
     }
 });
+        // COMPLETE PASSWORD RESET API
+app.post("/api/password-reset/complete", async (req, res) => {
+    const client = await pool.connect();
+
+    try {
+        const { resetToken, newPassword, confirmPassword } = req.body;
+
+        if (!resetToken || !newPassword || !confirmPassword) {
+            return res.status(400).json({
+                message: "All fields are required"
+            });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({
+                message: "Password must be at least 8 characters"
+            });
+        }
+
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({
+                message: "Passwords do not match"
+            });
+        }
+
+        let decoded;
+
+        try {
+            decoded = jwt.verify(
+                resetToken,
+                process.env.JWT_SECRET
+            );
+        } catch (error) {
+            return res.status(401).json({
+                message: "Reset session expired. Verify OTP again."
+            });
+        }
+
+        if (
+            decoded.purpose !== "password_reset" ||
+            !decoded.userId ||
+            !decoded.requestId
+        ) {
+            return res.status(401).json({
+                message: "Invalid reset token"
+            });
+        }
+
+        await client.query("BEGIN");
+
+        const requestResult = await client.query(
+            `SELECT id, user_id
+             FROM password_reset_requests
+             WHERE id = $1
+               AND user_id = $2
+               AND status = 'verified'
+               AND expires_at > NOW()
+             FOR UPDATE`,
+            [decoded.requestId, decoded.userId]
+        );
+
+        if (requestResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+
+            return res.status(400).json({
+                message: "Reset session expired or already used"
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        await client.query(
+            "UPDATE users SET password = $1 WHERE id = $2",
+            [hashedPassword, decoded.userId]
+        );
+
+        await client.query(
+            `UPDATE password_reset_requests
+             SET status = 'completed',
+                 otp_hash = NULL,
+                 expires_at = NULL
+             WHERE id = $1`,
+            [decoded.requestId]
+        );
+
+        await client.query("COMMIT");
+
+        res.json({
+            success: true,
+            message: "Password reset successfully. Please login."
+        });
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+
+        console.error("Complete Password Reset Error:", error);
+
+        res.status(500).json({
+            message: "Unable to reset password"
+        });
+
+    } finally {
+        client.release();
+    }
+});
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
