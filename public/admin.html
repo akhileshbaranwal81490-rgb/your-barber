@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -39,6 +39,9 @@ th{background:#f8fafc}
 .error{color:#dc2626}
 .verified-label{display:inline-block;background:#dcfce7;color:#166534;padding:7px 10px;border-radius:6px;font-weight:bold}
 .status-rejected{color:#dc2626;font-weight:bold}
+.otp-button{background:#2563eb;color:white}
+.otp-display{display:block;margin-top:7px;padding:8px;background:#dcfce7;color:#166534;border-radius:6px;font-weight:bold;letter-spacing:3px;font-size:18px}
+.reset-note{background:#fff7ed;color:#9a3412;padding:12px;border-radius:8px;margin-bottom:15px;font-size:13px}
 </style>
 </head>
 <body>
@@ -76,9 +79,11 @@ th{background:#f8fafc}
 <button class="active" onclick="showTab('barbers',this)">Barbers</button>
 <button onclick="showTab('customers',this)">Customers</button>
 <button onclick="showTab('appointments',this)">Appointments</button>
+<button onclick="showTab('passwordReset',this)">Password Reset</button>
 </div>
 
 <div class="panel">
+
 <div id="barbersPanel">
 <h3>Barber Verification</h3>
 <table>
@@ -108,7 +113,34 @@ th{background:#f8fafc}
 <tbody id="appointmentsTable"></tbody>
 </table>
 </div>
+
+<div id="passwordResetPanel" class="hidden">
+<h3>Password Reset Requests</h3>
+
+<div class="reset-note">
+Customer या Barber की रिक्वेस्ट पर Generate OTP दबाएँ। OTP केवल Admin को दिखाई देगा। इसे फोन पर संबंधित व्यक्ति को बताएँ। OTP 5 मिनट में समाप्त हो जाएगा।
 </div>
+
+<button class="refresh" onclick="loadPasswordResetRequests()">Refresh Requests</button>
+
+<table>
+<thead>
+<tr>
+<th>Request ID</th>
+<th>Name</th>
+<th>Mobile</th>
+<th>Role</th>
+<th>Request Date</th>
+<th>Action / OTP</th>
+</tr>
+</thead>
+<tbody id="passwordResetTable"></tbody>
+</table>
+<div id="resetMessage" class="message"></div>
+</div>
+
+</div>
+
 <div id="dashboardMessage" class="message"></div>
 </main>
 
@@ -131,8 +163,11 @@ async function api(url, options={}){
             ...(options.headers || {})
         }
     });
+
     const data = await response.json();
+
     if(!response.ok) throw new Error(data.message || "Request failed");
+
     return data;
 }
 
@@ -140,6 +175,7 @@ async function login(){
     const mobile = document.getElementById("mobile").value.trim();
     const password = document.getElementById("password").value;
     const msg = document.getElementById("loginMessage");
+
     msg.textContent = "Please wait...";
 
     try{
@@ -148,16 +184,19 @@ async function login(){
             headers:{"Content-Type":"application/json"},
             body:JSON.stringify({mobile,password,role:"admin"})
         });
+
         const data = await response.json();
 
         if(!response.ok) throw new Error(data.message || "Login failed");
 
         token = data.token;
         currentUser = data.user;
+
         sessionStorage.setItem("yourBarberAdminToken",token);
         sessionStorage.setItem("yourBarberAdminUser",JSON.stringify(currentUser));
 
         openDashboard();
+
     }catch(error){
         msg.textContent = error.message;
         msg.className = "message error";
@@ -167,33 +206,46 @@ async function login(){
 function openDashboard(){
     document.getElementById("loginBox").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
+
     document.getElementById("adminName").textContent =
         currentUser ? currentUser.name : "Admin";
+
     loadDashboard();
 }
 
 function logout(){
     sessionStorage.removeItem("yourBarberAdminToken");
     sessionStorage.removeItem("yourBarberAdminUser");
+
     token = null;
     currentUser = null;
+
     location.reload();
 }
 
 function showTab(tab,button){
-    ["barbers","customers","appointments"].forEach(name=>{
+    ["barbers","customers","appointments","passwordReset"].forEach(name=>{
         document.getElementById(name+"Panel").classList.toggle("hidden",name!==tab);
     });
+
     document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+
     button.classList.add("active");
+
+    if(tab === "passwordReset"){
+        loadPasswordResetRequests();
+    }
 }
 
 async function loadDashboard(){
     const msg = document.getElementById("dashboardMessage");
+
     msg.textContent = "Loading...";
+
     try{
         const data = await api("/api/admin/summary");
         const s = data.summary;
+
         document.getElementById("customers").textContent = s.customers;
         document.getElementById("barbers").textContent = s.barbers;
         document.getElementById("pending").textContent = s.pending_barbers;
@@ -206,11 +258,14 @@ async function loadDashboard(){
             loadCustomers(),
             loadAppointments()
         ]);
+
         msg.textContent = "Data updated successfully";
         msg.className = "message";
+
     }catch(error){
         msg.textContent = error.message;
         msg.className = "message error";
+
         if(error.message.toLowerCase().includes("login") ||
            error.message.toLowerCase().includes("session") ||
            error.message.toLowerCase().includes("inactive")){
@@ -221,6 +276,7 @@ async function loadDashboard(){
 
 async function loadBarbers(){
     const data = await api("/api/admin/barbers");
+
     document.getElementById("barbersTable").innerHTML =
         data.barbers.map(b=>{
             const isVerified = b.verification_status === "verified" || b.verified === true;
@@ -268,6 +324,7 @@ async function loadBarbers(){
 
 async function loadCustomers(){
     const data = await api("/api/admin/customers");
+
     document.getElementById("customersTable").innerHTML =
         data.customers.map(c=>`
         <tr>
@@ -286,6 +343,7 @@ async function loadCustomers(){
 
 async function loadAppointments(){
     const data = await api("/api/admin/appointments");
+
     document.getElementById("appointmentsTable").innerHTML =
         data.appointments.map(a=>`
         <tr>
@@ -301,14 +359,83 @@ async function loadAppointments(){
         </tr>`).join("") || "<tr><td colspan='9'>No appointments found</td></tr>";
 }
 
+// LOAD PASSWORD RESET REQUESTS
+async function loadPasswordResetRequests(){
+    const table = document.getElementById("passwordResetTable");
+    const msg = document.getElementById("resetMessage");
+
+    table.innerHTML = "<tr><td colspan='6'>Loading requests...</td></tr>";
+    msg.textContent = "";
+
+    try{
+        const data = await api("/api/admin/password-reset/requests");
+
+        table.innerHTML = data.requests.map(r=>`
+            <tr>
+                <td>${r.request_id}</td>
+                <td>${safe(r.name)}</td>
+                <td>${safe(r.mobile)}</td>
+                <td>${safe(r.role)}</td>
+                <td>${safe(r.created_at ? new Date(r.created_at).toLocaleString("en-IN") : "")}</td>
+                <td>
+                    <button class="otp-button"
+                        onclick="generateResetOTP(${r.request_id},this)">
+                        Generate OTP
+                    </button>
+                    <div id="otp-${r.request_id}"></div>
+                </td>
+            </tr>
+        `).join("") || "<tr><td colspan='6'>No pending password reset requests</td></tr>";
+
+    }catch(error){
+        table.innerHTML = "<tr><td colspan='6'>Unable to load requests</td></tr>";
+        msg.textContent = error.message;
+        msg.className = "message error";
+    }
+}
+
+// GENERATE OTP
+async function generateResetOTP(id,button){
+    if(!confirm("Generate a new OTP for this request?")) return;
+
+    const otpBox = document.getElementById("otp-"+id);
+    button.disabled = true;
+    button.textContent = "Generating...";
+
+    try{
+        const data = await api(
+            "/api/admin/password-reset/requests/"+id+"/generate-otp",
+            {method:"POST"}
+        );
+
+        otpBox.innerHTML =
+            '<span class="otp-display">OTP: '+safe(data.otp)+'</span>' +
+            '<small>Valid for 5 minutes. Tell this OTP to the user by phone.</small>';
+
+        button.textContent = "Generate Again";
+
+        alert("OTP generated successfully. Please tell the OTP to the user by phone.");
+
+    }catch(error){
+        alert(error.message);
+        button.textContent = "Generate OTP";
+
+    }finally{
+        button.disabled = false;
+    }
+}
+
 async function verifyBarber(id,status){
     if(!confirm("Change barber verification to "+status+"?")) return;
+
     try{
         await api("/api/admin/barbers/"+id+"/verification",{
             method:"PATCH",
             body:JSON.stringify({status})
         });
+
         await loadDashboard();
+
     }catch(error){
         alert(error.message);
     }
@@ -316,12 +443,15 @@ async function verifyBarber(id,status){
 
 async function changeUserStatus(id,is_active){
     if(!confirm(is_active?"Unblock this account?":"Block this account?")) return;
+
     try{
         await api("/api/admin/users/"+id+"/status",{
             method:"PATCH",
             body:JSON.stringify({is_active})
         });
+
         await loadDashboard();
+
     }catch(error){
         alert(error.message);
     }
@@ -329,6 +459,7 @@ async function changeUserStatus(id,is_active){
 
 try{
     const savedUser = sessionStorage.getItem("yourBarberAdminUser");
+
     if(token && savedUser){
         currentUser = JSON.parse(savedUser);
         openDashboard();
@@ -339,3 +470,4 @@ try{
 </script>
 </body>
 </html>
+```
