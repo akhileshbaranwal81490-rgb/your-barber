@@ -22,7 +22,7 @@ const pool = new Pool({
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY;
-
+const ADMIN_RECOVERY_KEY = process.env.ADMIN_RECOVERY_KEY;
 // DATABASE SETUP
 async function setupDatabase() {
     await pool.query(`
@@ -1254,453 +1254,622 @@ async function startServer() {
         }
 
         await setupDatabase();
-// CHANGE PASSWORD API
-app.post("/api/change-password", authenticate, async (req, res) => {
-    try {
-        const { oldPassword, newPassword, confirmPassword } = req.body;
 
-        if (!oldPassword || !newPassword || !confirmPassword) {
-            return res.status(400).json({
-                message: "Please fill all password fields"
-            });
-        }
+        // CHANGE PASSWORD API
+        app.post("/api/change-password", authenticate, async (req, res) => {
+            try {
+                const { oldPassword, newPassword, confirmPassword } = req.body;
 
-        if (newPassword.length < 8) {
-            return res.status(400).json({
-                message: "New password must be at least 8 characters"
-            });
-        }
+                if (!oldPassword || !newPassword || !confirmPassword) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Please fill all password fields"
+                    });
+                }
 
-        if (newPassword !== confirmPassword) {
-            return res.status(400).json({
-                message: "New password and confirm password do not match"
-            });
-        }
+                if (newPassword.length < 8) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "New password must be at least 8 characters"
+                    });
+                }
 
-        const result = await pool.query(
-            "SELECT id, password FROM users WHERE id = $1",
-            [req.user.id]
-        );
+                if (newPassword !== confirmPassword) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "New password and confirm password do not match"
+                    });
+                }
 
-        if (result.rows.length === 0) {
-            return res.status(404).json({
-                message: "User not found"
-            });
-        }
-
-        const user = result.rows[0];
-
-        const passwordMatch = await bcrypt.compare(
-            oldPassword,
-            user.password
-        );
-
-        if (!passwordMatch) {
-            return res.status(400).json({
-                message: "Old password is incorrect"
-            });
-        }
-
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-        await pool.query(
-            "UPDATE users SET password = $1 WHERE id = $2",
-            [hashedPassword, req.user.id]
-        );
-
-        res.json({
-            success: true,
-            message: "Password changed successfully"
-        });
-
-    } catch (error) {
-        console.error("Change Password Error:", error);
-
-        res.status(500).json({
-            message: "Server error while changing password"
-        });
-    }
-});
-        // FORGOT PASSWORD REQUEST API
-app.post("/api/password-reset/request", async (req, res) => {
-    try {
-        const { mobile, role } = req.body;
-
-        if (!mobile || !role) {
-            return res.status(400).json({
-                message: "Mobile number and role are required"
-            });
-        }
-
-        if (!["customer", "barber"].includes(role)) {
-            return res.status(400).json({
-                message: "Invalid account type"
-            });
-        }
-
-        const userResult = await pool.query(
-            "SELECT id FROM users WHERE mobile = $1 AND role = $2 AND is_active = true",
-            [mobile, role]
-        );
-
-        // Account exists: create or refresh a pending request.
-        if (userResult.rows.length > 0) {
-            const userId = userResult.rows[0].id;
-
-            const existing = await pool.query(
-                `SELECT id FROM password_reset_requests
-                 WHERE user_id = $1 AND status = 'pending'
-                 ORDER BY created_at DESC LIMIT 1`,
-                [userId]
-            );
-
-            if (existing.rows.length > 0) {
-                await pool.query(
-                    `UPDATE password_reset_requests
-                     SET otp_hash = NULL,
-                         expires_at = NULL,
-                         attempts = 0,
-                         created_at = CURRENT_TIMESTAMP
-                     WHERE id = $1`,
-                    [existing.rows[0].id]
+                const result = await pool.query(
+                    "SELECT id, password FROM users WHERE id = $1",
+                    [req.user.id]
                 );
-            } else {
-                await pool.query(
-                    `INSERT INTO password_reset_requests (user_id)
-                     VALUES ($1)`,
-                    [userId]
+
+                if (!result.rows.length) {
+                    return res.status(404).json({
+                        success: false,
+                        message: "User not found"
+                    });
+                }
+
+                const passwordMatch = await bcrypt.compare(
+                    oldPassword,
+                    result.rows[0].password
                 );
+
+                if (!passwordMatch) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Old password is incorrect"
+                    });
+                }
+
+                const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+                await pool.query(
+                    "UPDATE users SET password = $1 WHERE id = $2",
+                    [hashedPassword, req.user.id]
+                );
+
+                return res.json({
+                    success: true,
+                    message: "Password changed successfully"
+                });
+
+            } catch (error) {
+                console.error("CHANGE PASSWORD ERROR:", error);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Server error while changing password"
+                });
             }
-        }
-
-        // Same response whether the account exists or not.
-        res.json({
-            success: true,
-            message: "If the account exists, your password reset request has been received. Please contact support."
         });
 
-    } catch (error) {
-        console.error("Password Reset Request Error:", error);
+        // CUSTOMER / BARBER FORGOT PASSWORD REQUEST
+        app.post("/api/password-reset/request", async (req, res) => {
+            try {
+                const { mobile, role } = req.body;
 
-        res.status(500).json({
-            message: "Server error. Please try again."
+                if (!mobile || !role) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Mobile number and role are required"
+                    });
+                }
+
+                if (
+                    !/^[6-9]\d{9}$/.test(String(mobile)) ||
+                    !["customer", "barber"].includes(role)
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid details"
+                    });
+                }
+
+                const userResult = await pool.query(
+                    `SELECT id FROM users
+                     WHERE mobile = $1
+                     AND role = $2
+                     AND is_active = TRUE`,
+                    [mobile, role]
+                );
+
+                if (userResult.rows.length > 0) {
+                    const userId = userResult.rows[0].id;
+
+                    const existing = await pool.query(
+                        `SELECT id FROM password_reset_requests
+                         WHERE user_id = $1
+                         AND status = 'pending'
+                         ORDER BY created_at DESC
+                         LIMIT 1`,
+                        [userId]
+                    );
+
+                    if (existing.rows.length > 0) {
+                        await pool.query(
+                            `UPDATE password_reset_requests
+                             SET otp_hash = NULL,
+                                 expires_at = NULL,
+                                 attempts = 0,
+                                 created_at = CURRENT_TIMESTAMP
+                             WHERE id = $1`,
+                            [existing.rows[0].id]
+                        );
+                    } else {
+                        await pool.query(
+                            `INSERT INTO password_reset_requests (user_id)
+                             VALUES ($1)`,
+                            [userId]
+                        );
+                    }
+                }
+
+                return res.json({
+                    success: true,
+                    message: "If the account exists, your password reset request has been received. Please contact support."
+                });
+
+            } catch (error) {
+                console.error("PASSWORD RESET REQUEST ERROR:", error);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Server error. Please try again."
+                });
+            }
         });
-    }
-});
+
         // ADMIN - VIEW PASSWORD RESET REQUESTS
-app.get(
-    "/api/admin/password-reset/requests",
-    authenticate,
-    adminOnly,
-    async (req, res) => {
-        try {
-            const result = await pool.query(`
-                SELECT
-                    pr.id AS request_id,
-                    u.id AS user_id,
-                    u.name,
-                    u.mobile,
-                    u.role,
-                    pr.status,
-                    pr.created_at,
-                    pr.expires_at
-                FROM password_reset_requests pr
-                JOIN users u ON u.id = pr.user_id
-                WHERE pr.status = 'pending'
-                ORDER BY pr.created_at DESC
-                LIMIT 100
-            `);
+        app.get(
+            "/api/admin/password-reset/requests",
+            authenticate,
+            adminOnly,
+            async (req, res) => {
+                try {
+                    const result = await pool.query(`
+                        SELECT
+                            pr.id AS request_id,
+                            u.id AS user_id,
+                            u.name,
+                            u.mobile,
+                            u.role,
+                            pr.status,
+                            pr.created_at,
+                            pr.expires_at
+                        FROM password_reset_requests pr
+                        JOIN users u ON u.id = pr.user_id
+                        WHERE pr.status = 'pending'
+                        ORDER BY pr.created_at DESC
+                        LIMIT 100
+                    `);
 
-            res.json({
-                success: true,
-                requests: result.rows
-            });
+                    return res.json({
+                        success: true,
+                        requests: result.rows
+                    });
 
-        } catch (error) {
-            console.error("Admin Password Reset Requests Error:", error);
+                } catch (error) {
+                    console.error("ADMIN PASSWORD RESET REQUESTS ERROR:", error);
 
-            res.status(500).json({
-                message: "Unable to load password reset requests"
-            });
-        }
-    }
-);
-        // ADMIN - GENERATE PASSWORD RESET OTP
-app.post(
-    "/api/admin/password-reset/requests/:id/generate-otp",
-    authenticate,
-    adminOnly,
-    async (req, res) => {
-        try {
-            const requestId = Number(req.params.id);
+                    return res.status(500).json({
+                        success: false,
+                        message: "Unable to load password reset requests"
+                    });
+                }
+            }
+        );
 
-            if (!Number.isInteger(requestId) || requestId <= 0) {
-                return res.status(400).json({
-                    message: "Invalid request ID"
+        // ADMIN - GENERATE CUSTOMER / BARBER OTP
+        app.post(
+            "/api/admin/password-reset/requests/:id/generate-otp",
+            authenticate,
+            adminOnly,
+            async (req, res) => {
+                try {
+                    const requestId = Number(req.params.id);
+
+                    if (!Number.isInteger(requestId) || requestId <= 0) {
+                        return res.status(400).json({
+                            success: false,
+                            message: "Invalid request ID"
+                        });
+                    }
+
+                    const result = await pool.query(
+                        `SELECT id, user_id
+                         FROM password_reset_requests
+                         WHERE id = $1
+                         AND status = 'pending'`,
+                        [requestId]
+                    );
+
+                    if (!result.rows.length) {
+                        return res.status(404).json({
+                            success: false,
+                            message: "Pending request not found"
+                        });
+                    }
+
+                    const otp = crypto.randomInt(100000, 1000000).toString();
+                    const otpHash = await bcrypt.hash(otp, 12);
+
+                    await pool.query(
+                        `UPDATE password_reset_requests
+                         SET otp_hash = $1,
+                             expires_at = NOW() + INTERVAL '5 minutes',
+                             attempts = 0
+                         WHERE id = $2`,
+                        [otpHash, requestId]
+                    );
+
+                    return res.json({
+                        success: true,
+                        message: "OTP generated. Tell this OTP to the customer by phone.",
+                        otp,
+                        expiresIn: "5 minutes"
+                    });
+
+                } catch (error) {
+                    console.error("GENERATE OTP ERROR:", error);
+
+                    return res.status(500).json({
+                        success: false,
+                        message: "Unable to generate OTP"
+                    });
+                }
+            }
+        );
+
+        // VERIFY CUSTOMER / BARBER OTP
+        app.post("/api/password-reset/verify", async (req, res) => {
+            try {
+                const { mobile, role, otp } = req.body;
+
+                if (!mobile || !role || !otp) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "All fields are required"
+                    });
+                }
+
+                if (
+                    !/^[6-9]\d{9}$/.test(String(mobile)) ||
+                    !["customer", "barber"].includes(role) ||
+                    !/^\d{6}$/.test(String(otp))
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid details or OTP"
+                    });
+                }
+
+                const result = await pool.query(
+                    `SELECT
+                        pr.id,
+                        pr.otp_hash,
+                        pr.expires_at,
+                        pr.attempts,
+                        u.id AS user_id
+                     FROM password_reset_requests pr
+                     JOIN users u ON u.id = pr.user_id
+                     WHERE u.mobile = $1
+                       AND u.role = $2
+                       AND u.is_active = TRUE
+                       AND pr.status = 'pending'
+                     ORDER BY pr.created_at DESC
+                     LIMIT 1`,
+                    [mobile, role]
+                );
+
+                if (!result.rows.length) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid or expired OTP"
+                    });
+                }
+
+                const request = result.rows[0];
+
+                if (
+                    !request.otp_hash ||
+                    !request.expires_at ||
+                    new Date(request.expires_at) <= new Date()
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "OTP expired. Please request a new OTP."
+                    });
+                }
+
+                if (request.attempts >= 5) {
+                    return res.status(429).json({
+                        success: false,
+                        message: "Too many attempts. Please request a new OTP."
+                    });
+                }
+
+                const isValid = await bcrypt.compare(
+                    String(otp),
+                    request.otp_hash
+                );
+
+                if (!isValid) {
+                    await pool.query(
+                        `UPDATE password_reset_requests
+                         SET attempts = attempts + 1,
+                             otp_hash = CASE
+                                 WHEN attempts + 1 >= 5 THEN NULL
+                                 ELSE otp_hash
+                             END
+                         WHERE id = $1`,
+                        [request.id]
+                    );
+
+                    return res.status(400).json({
+                        success: false,
+                        message: "Incorrect OTP"
+                    });
+                }
+
+                const consumed = await pool.query(
+                    `UPDATE password_reset_requests
+                     SET status = 'verified',
+                         otp_hash = NULL,
+                         expires_at = NOW() + INTERVAL '10 minutes'
+                     WHERE id = $1
+                       AND status = 'pending'
+                       AND expires_at > NOW()
+                     RETURNING id`,
+                    [request.id]
+                );
+
+                if (!consumed.rows.length) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "OTP expired or already used"
+                    });
+                }
+
+                const resetToken = jwt.sign(
+                    {
+                        userId: request.user_id,
+                        requestId: request.id,
+                        purpose: "password_reset"
+                    },
+                    JWT_SECRET,
+                    { expiresIn: "10m" }
+                );
+
+                return res.json({
+                    success: true,
+                    message: "OTP verified successfully",
+                    resetToken
+                });
+
+            } catch (error) {
+                console.error("VERIFY OTP ERROR:", error);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Unable to verify OTP"
                 });
             }
+        });
 
-            const result = await pool.query(
-                `SELECT id, user_id
-                 FROM password_reset_requests
-                 WHERE id = $1 AND status = 'pending'`,
-                [requestId]
-            );
+        // COMPLETE CUSTOMER / BARBER PASSWORD RESET
+        app.post("/api/password-reset/complete", async (req, res) => {
+            const client = await pool.connect();
 
-            if (result.rows.length === 0) {
-                return res.status(404).json({
-                    message: "Pending request not found"
+            try {
+                const { resetToken, newPassword, confirmPassword } = req.body;
+
+                if (!resetToken || !newPassword || !confirmPassword) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "All fields are required"
+                    });
+                }
+
+                if (
+                    typeof newPassword !== "string" ||
+                    newPassword.length < 8
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Password must be at least 8 characters"
+                    });
+                }
+
+                if (newPassword !== confirmPassword) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Passwords do not match"
+                    });
+                }
+
+                let decoded;
+
+                try {
+                    decoded = jwt.verify(resetToken, JWT_SECRET);
+                } catch (error) {
+                    return res.status(401).json({
+                        success: false,
+                        message: "Reset session expired. Verify OTP again."
+                    });
+                }
+
+                if (
+                    decoded.purpose !== "password_reset" ||
+                    !decoded.userId ||
+                    !decoded.requestId
+                ) {
+                    return res.status(401).json({
+                        success: false,
+                        message: "Invalid reset token"
+                    });
+                }
+
+                await client.query("BEGIN");
+
+                const requestResult = await client.query(
+                    `SELECT pr.id, pr.user_id
+                     FROM password_reset_requests pr
+                     JOIN users u ON u.id = pr.user_id
+                     WHERE pr.id = $1
+                       AND pr.user_id = $2
+                       AND pr.status = 'verified'
+                       AND pr.expires_at > NOW()
+                       AND u.role IN ('customer', 'barber')
+                       AND u.is_active = TRUE
+                     FOR UPDATE OF pr`,
+                    [decoded.requestId, decoded.userId]
+                );
+
+                if (!requestResult.rows.length) {
+                    await client.query("ROLLBACK");
+
+                    return res.status(400).json({
+                        success: false,
+                        message: "Reset session expired or already used"
+                    });
+                }
+
+                const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+                await client.query(
+                    "UPDATE users SET password = $1 WHERE id = $2",
+                    [hashedPassword, decoded.userId]
+                );
+
+                await client.query(
+                    `UPDATE password_reset_requests
+                     SET status = 'completed',
+                         otp_hash = NULL,
+                         expires_at = NULL
+                     WHERE id = $1`,
+                    [decoded.requestId]
+                );
+
+                await client.query("COMMIT");
+
+                return res.json({
+                    success: true,
+                    message: "Password reset successfully. Please login."
+                });
+
+            } catch (error) {
+                await client.query("ROLLBACK");
+
+                console.error("COMPLETE PASSWORD RESET ERROR:", error);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Unable to reset password"
+                });
+
+            } finally {
+                client.release();
+            }
+        });
+
+        // ADMIN FORGOT PASSWORD - OWNER RECOVERY
+        app.post("/api/admin/password-recovery", async (req, res) => {
+            try {
+                const {
+                    mobile,
+                    recoveryKey,
+                    newPassword,
+                    confirmPassword
+                } = req.body;
+
+                if (!ADMIN_RECOVERY_KEY) {
+                    return res.status(503).json({
+                        success: false,
+                        message: "Admin recovery is not configured"
+                    });
+                }
+
+                if (
+                    !mobile ||
+                    !recoveryKey ||
+                    !newPassword ||
+                    !confirmPassword
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Please fill all fields"
+                    });
+                }
+
+                if (!/^[6-9]\d{9}$/.test(String(mobile))) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Enter a valid admin mobile number"
+                    });
+                }
+
+                if (
+                    typeof newPassword !== "string" ||
+                    newPassword.length < 12
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "New password must be at least 12 characters"
+                    });
+                }
+
+                if (newPassword !== confirmPassword) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Passwords do not match"
+                    });
+                }
+
+                const expected = Buffer.from(ADMIN_RECOVERY_KEY);
+                const provided = Buffer.from(String(recoveryKey));
+
+                if (
+                    expected.length !== provided.length ||
+                    !crypto.timingSafeEqual(expected, provided)
+                ) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "Invalid recovery key"
+                    });
+                }
+
+                const admin = await pool.query(
+                    `SELECT id
+                     FROM users
+                     WHERE mobile = $1
+                       AND role = 'admin'
+                     LIMIT 1`,
+                    [mobile]
+                );
+
+                if (!admin.rows.length) {
+                    return res.status(404).json({
+                        success: false,
+                        message: "Admin account not found"
+                    });
+                }
+
+                const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+                await pool.query(
+                    `UPDATE users
+                     SET password = $1
+                     WHERE id = $2
+                       AND role = 'admin'`,
+                    [hashedPassword, admin.rows[0].id]
+                );
+
+                console.log("Admin password recovered successfully.");
+
+                return res.json({
+                    success: true,
+                    message: "Admin password reset successfully. Please login."
+                });
+
+            } catch (error) {
+                console.error("ADMIN PASSWORD RECOVERY ERROR:", error);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Admin password recovery failed"
                 });
             }
-
-            const otp = crypto.randomInt(100000, 1000000).toString();
-
-            const otpHash = await bcrypt.hash(otp, 10);
-
-            await pool.query(
-                `UPDATE password_reset_requests
-                 SET otp_hash = $1,
-                     expires_at = NOW() + INTERVAL '5 minutes',
-                     attempts = 0
-                 WHERE id = $2`,
-                [otpHash, requestId]
-            );
-
-            // OTP is returned only to the authenticated admin.
-            res.json({
-                success: true,
-                message: "OTP generated. Tell this OTP to the customer by phone.",
-                otp: otp,
-                expiresIn: "5 minutes"
-            });
-
-        } catch (error) {
-            console.error("Generate OTP Error:", error);
-
-            res.status(500).json({
-                message: "Unable to generate OTP"
-            });
-        }
-    }
-);
-        // VERIFY PASSWORD RESET OTP
-app.post("/api/password-reset/verify", async (req, res) => {
-    try {
-        const { mobile, role, otp } = req.body;
-
-        if (!mobile || !role || !otp) {
-            return res.status(400).json({
-                message: "All fields are required"
-            });
-        }
-
-        if (!/^\d{6}$/.test(String(otp))) {
-            return res.status(400).json({
-                message: "Enter a valid 6 digit OTP"
-            });
-        }
-
-        const result = await pool.query(
-            `SELECT pr.id, pr.otp_hash, pr.expires_at,
-                    pr.attempts, u.id AS user_id
-             FROM password_reset_requests pr
-             JOIN users u ON u.id = pr.user_id
-             WHERE u.mobile = $1
-               AND u.role = $2
-               AND pr.status = 'pending'
-             ORDER BY pr.created_at DESC
-             LIMIT 1`,
-            [mobile, role]
-        );
-
-        if (result.rows.length === 0) {
-            return res.status(400).json({
-                message: "Invalid or expired OTP"
-            });
-        }
-
-        const request = result.rows[0];
-
-        if (
-            !request.otp_hash ||
-            !request.expires_at ||
-            new Date(request.expires_at) <= new Date()
-        ) {
-            return res.status(400).json({
-                message: "OTP expired. Please request a new OTP."
-            });
-        }
-
-        if (request.attempts >= 5) {
-            return res.status(429).json({
-                message: "Too many attempts. Please request a new OTP."
-            });
-        }
-
-        const isValid = await bcrypt.compare(
-            String(otp),
-            request.otp_hash
-        );
-
-        if (!isValid) {
-            await pool.query(
-                `UPDATE password_reset_requests
-                 SET attempts = attempts + 1,
-                     otp_hash = CASE
-                         WHEN attempts + 1 >= 5 THEN NULL
-                         ELSE otp_hash
-                     END
-                 WHERE id = $1`,
-                [request.id]
-            );
-
-            return res.status(400).json({
-                message: "Incorrect OTP"
-            });
-        }
-
-        // OTP is consumed. Only this request can now reset the password.
-        await pool.query(
-            `UPDATE password_reset_requests
-             SET status = 'verified',
-                 otp_hash = NULL,
-                 expires_at = NOW() + INTERVAL '10 minutes'
-             WHERE id = $1 AND status = 'pending'`,
-            [request.id]
-        );
-
-        const resetToken = jwt.sign(
-            {
-                userId: request.user_id,
-                requestId: request.id,
-                purpose: "password_reset"
-            },
-            process.env.JWT_SECRET,
-            { expiresIn: "10m" }
-        );
-
-        res.json({
-            success: true,
-            message: "OTP verified successfully",
-            resetToken
         });
 
-    } catch (error) {
-        console.error("Verify OTP Error:", error);
-
-        res.status(500).json({
-            message: "Unable to verify OTP"
-        });
-    }
-});
-        // COMPLETE PASSWORD RESET API
-app.post("/api/password-reset/complete", async (req, res) => {
-    const client = await pool.connect();
-
-    try {
-        const { resetToken, newPassword, confirmPassword } = req.body;
-
-        if (!resetToken || !newPassword || !confirmPassword) {
-            return res.status(400).json({
-                message: "All fields are required"
-            });
-        }
-
-        if (newPassword.length < 8) {
-            return res.status(400).json({
-                message: "Password must be at least 8 characters"
-            });
-        }
-
-        if (newPassword !== confirmPassword) {
-            return res.status(400).json({
-                message: "Passwords do not match"
-            });
-        }
-
-        let decoded;
-
-        try {
-            decoded = jwt.verify(
-                resetToken,
-                process.env.JWT_SECRET
-            );
-        } catch (error) {
-            return res.status(401).json({
-                message: "Reset session expired. Verify OTP again."
-            });
-        }
-
-        if (
-            decoded.purpose !== "password_reset" ||
-            !decoded.userId ||
-            !decoded.requestId
-        ) {
-            return res.status(401).json({
-                message: "Invalid reset token"
-            });
-        }
-
-        await client.query("BEGIN");
-
-        const requestResult = await client.query(
-            `SELECT id, user_id
-             FROM password_reset_requests
-             WHERE id = $1
-               AND user_id = $2
-               AND status = 'verified'
-               AND expires_at > NOW()
-             FOR UPDATE`,
-            [decoded.requestId, decoded.userId]
-        );
-
-        if (requestResult.rows.length === 0) {
-            await client.query("ROLLBACK");
-
-            return res.status(400).json({
-                message: "Reset session expired or already used"
-            });
-        }
-
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-        await client.query(
-            "UPDATE users SET password = $1 WHERE id = $2",
-            [hashedPassword, decoded.userId]
-        );
-
-        await client.query(
-            `UPDATE password_reset_requests
-             SET status = 'completed',
-                 otp_hash = NULL,
-                 expires_at = NULL
-             WHERE id = $1`,
-            [decoded.requestId]
-        );
-
-        await client.query("COMMIT");
-
-        res.json({
-            success: true,
-            message: "Password reset successfully. Please login."
-        });
-
-    } catch (error) {
-        await client.query("ROLLBACK");
-
-        console.error("Complete Password Reset Error:", error);
-
-        res.status(500).json({
-            message: "Unable to reset password"
-        });
-
-    } finally {
-        client.release();
-    }
-});
+        // START SERVER
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
+
     } catch (error) {
         console.error("Server startup failed:", error);
         process.exit(1);
