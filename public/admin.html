@@ -41,6 +41,8 @@ th{background:#f8fafc}
 .otp-button{background:#2563eb;color:white}
 .otp-display{display:block;margin-top:7px;padding:8px;background:#dcfce7;color:#166534;border-radius:6px;font-weight:bold;letter-spacing:3px;font-size:18px}
 .reset-note{background:#fff7ed;color:#9a3412;padding:12px;border-radius:8px;margin-bottom:15px;font-size:13px}
+.forgot-link{display:block;text-align:center;margin-top:15px;color:#2563eb;cursor:pointer;text-decoration:underline;font-size:14px}
+.back-link{display:block;text-align:center;margin-top:15px;color:#2563eb;cursor:pointer;text-decoration:underline;font-size:14px}
 </style>
 </head>
 <body>
@@ -53,12 +55,41 @@ th{background:#f8fafc}
 </div>
 </header>
 
+<!-- ADMIN LOGIN -->
 <div id="loginBox" class="login">
 <h2>Admin Login</h2>
 <input id="mobile" maxlength="10" inputmode="numeric" placeholder="Admin Mobile Number">
 <input id="password" type="password" placeholder="Admin Password">
 <button class="primary" onclick="login()">LOGIN</button>
 <div id="loginMessage" class="message"></div>
+
+<span class="forgot-link" onclick="showAdminRecovery()">
+Forgot Admin Password?
+</span>
+</div>
+
+<!-- ADMIN FORGOT PASSWORD -->
+<div id="recoveryBox" class="login hidden">
+<h2>Admin Password Recovery</h2>
+
+<p style="font-size:13px;color:#64748b">
+अपना Admin मोबाइल नंबर और निजी Recovery Key डालकर नया पासवर्ड बनाएँ।
+</p>
+
+<input id="recoveryMobile" maxlength="10" inputmode="numeric" placeholder="Admin Mobile Number">
+<input id="recoveryKey" type="password" placeholder="Private Recovery Key">
+<input id="newAdminPassword" type="password" placeholder="New Password (Minimum 12 characters)">
+<input id="confirmAdminPassword" type="password" placeholder="Confirm New Password">
+
+<button class="primary" id="recoveryButton" onclick="resetAdminPassword()">
+RESET ADMIN PASSWORD
+</button>
+
+<div id="recoveryMessage" class="message"></div>
+
+<span class="back-link" onclick="showAdminLogin()">
+← Back to Admin Login
+</span>
 </div>
 
 <main id="dashboard" class="hidden">
@@ -153,6 +184,103 @@ function safe(value){
     return div.innerHTML;
 }
 
+// SHOW ADMIN RECOVERY
+function showAdminRecovery(){
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("recoveryBox").classList.remove("hidden");
+    document.getElementById("recoveryMobile").value =
+        document.getElementById("mobile").value.trim();
+    document.getElementById("recoveryMessage").textContent = "";
+}
+
+// BACK TO ADMIN LOGIN
+function showAdminLogin(){
+    document.getElementById("recoveryBox").classList.add("hidden");
+    document.getElementById("loginBox").classList.remove("hidden");
+    document.getElementById("loginMessage").textContent = "";
+}
+
+// RESET ADMIN PASSWORD
+async function resetAdminPassword(){
+    const mobile = document.getElementById("recoveryMobile").value.trim();
+    const recoveryKey = document.getElementById("recoveryKey").value;
+    const newPassword = document.getElementById("newAdminPassword").value;
+    const confirmPassword = document.getElementById("confirmAdminPassword").value;
+    const msg = document.getElementById("recoveryMessage");
+    const button = document.getElementById("recoveryButton");
+
+    msg.className = "message";
+
+    if(!/^[0-9]{10}$/.test(mobile)){
+        msg.textContent = "10 digit mobile number डालें।";
+        msg.className = "message error";
+        return;
+    }
+
+    if(!recoveryKey){
+        msg.textContent = "Recovery Key डालें।";
+        msg.className = "message error";
+        return;
+    }
+
+    if(newPassword.length < 12){
+        msg.textContent = "नया पासवर्ड कम से कम 12 characters का होना चाहिए।";
+        msg.className = "message error";
+        return;
+    }
+
+    if(newPassword !== confirmPassword){
+        msg.textContent = "दोनों पासवर्ड एक जैसे नहीं हैं।";
+        msg.className = "message error";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Please wait...";
+    msg.textContent = "Password reset हो रहा है...";
+
+    try{
+        const response = await fetch("/api/admin/password-recovery",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+                mobile,
+                recoveryKey,
+                newPassword,
+                confirmPassword
+            })
+        });
+
+        const data = await response.json();
+
+        if(!response.ok){
+            throw new Error(data.message || "Password reset failed");
+        }
+
+        msg.textContent = data.message || "Admin password successfully reset हो गया।";
+        msg.className = "message";
+
+        document.getElementById("recoveryKey").value = "";
+        document.getElementById("newAdminPassword").value = "";
+        document.getElementById("confirmAdminPassword").value = "";
+
+        setTimeout(()=>{
+            showAdminLogin();
+            document.getElementById("mobile").value = mobile;
+            document.getElementById("password").value = "";
+            document.getElementById("loginMessage").textContent =
+                "Password reset हो गया। अब नए पासवर्ड से Login करें।";
+        },1500);
+
+    }catch(error){
+        msg.textContent = error.message;
+        msg.className = "message error";
+    }finally{
+        button.disabled = false;
+        button.textContent = "RESET ADMIN PASSWORD";
+    }
+}
+
 async function api(url, options={}){
     const response = await fetch(url,{
         ...options,
@@ -204,6 +332,7 @@ async function login(){
 
 function openDashboard(){
     document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("recoveryBox").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
 
     document.getElementById("adminName").textContent =
