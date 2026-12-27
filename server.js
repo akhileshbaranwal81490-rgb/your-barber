@@ -1254,7 +1254,73 @@ async function startServer() {
         }
 
         await setupDatabase();
+// CHANGE PASSWORD API
+app.post("/api/change-password", authenticate, async (req, res) => {
+    try {
+        const { oldPassword, newPassword, confirmPassword } = req.body;
 
+        if (!oldPassword || !newPassword || !confirmPassword) {
+            return res.status(400).json({
+                message: "Please fill all password fields"
+            });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({
+                message: "New password must be at least 8 characters"
+            });
+        }
+
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({
+                message: "New password and confirm password do not match"
+            });
+        }
+
+        const result = await pool.query(
+            "SELECT id, password FROM users WHERE id = $1",
+            [req.user.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        const user = result.rows[0];
+
+        const passwordMatch = await bcrypt.compare(
+            oldPassword,
+            user.password
+        );
+
+        if (!passwordMatch) {
+            return res.status(400).json({
+                message: "Old password is incorrect"
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        await pool.query(
+            "UPDATE users SET password = $1 WHERE id = $2",
+            [hashedPassword, req.user.id]
+        );
+
+        res.json({
+            success: true,
+            message: "Password changed successfully"
+        });
+
+    } catch (error) {
+        console.error("Change Password Error:", error);
+
+        res.status(500).json({
+            message: "Server error while changing password"
+        });
+    }
+});
         app.listen(PORT, "0.0.0.0", () => {
             console.log("YOUR BARBER running on port " + PORT);
         });
