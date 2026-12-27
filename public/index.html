@@ -5,6 +5,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER</title>
+  <link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#101010">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="YOUR BARBER">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial;background:#101010;color:white}
@@ -40,6 +46,9 @@ nav a{margin-left:10px}
 <a href="#services">Services</a>
 <a href="#search">Find Barber</a>
 <a href="#login">Login</a>
+  <button class="btn" id="installAppButton"
+style="display:none;margin-left:15px"
+onclick="installYourBarber()">Install App</button>
 </nav>
 </header>
 
@@ -213,6 +222,45 @@ results.appendChild(card);
 }catch(e){
 results.innerHTML='<p>Server Error. Please try again.</p>';
 }
+}
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("/service-worker.js")
+      .catch(function (error) {
+        console.log("Service Worker Error:", error);
+      });
+  });
+}
+
+let deferredInstallPrompt = null;
+
+window.addEventListener("beforeinstallprompt", function(event) {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+
+  const installButton = document.getElementById("installAppButton");
+  if (installButton) {
+    installButton.style.display = "inline-block";
+  }
+});
+
+async function installYourBarber() {
+  if (!deferredInstallPrompt) {
+    alert("Chrome के तीन डॉट खोलें और Install app या Add to Home screen चुनें।");
+    return;
+  }
+
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+
+  const installButton = document.getElementById("installAppButton");
+  if (installButton) {
+    installButton.style.display = "none";
+  }
 }
 </script>
 
