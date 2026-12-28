@@ -630,7 +630,58 @@ app.post(
                     message: "Verified barber not found"
                 });
             }
+// SEND PUSH NOTIFICATION TO BARBER
+try {
+    const tokenResult = await pool.query(
+        `SELECT t.token
+         FROM barber_push_tokens t
+         JOIN barbers b ON b.user_id = t.user_id
+         WHERE b.id = $1`,
+        [barber_id]
+    );
 
+    const tokens = tokenResult.rows.map(row => row.token);
+
+    if (firebaseReady && tokens.length > 0) {
+        const response = await admin.messaging().sendEachForMulticast({
+            tokens: tokens,
+            data: {
+                title: "YOUR BARBER",
+                body: "New Appointment Received!"
+            },
+            webpush: {
+                fcmOptions: {
+                    link: "https://your-barber.onrender.com/barber.html"
+                }
+            }
+        });
+
+        const invalidTokens = [];
+
+        response.responses.forEach((item, index) => {
+            if (
+                !item.success &&
+                (
+                    item.error?.code === "messaging/registration-token-not-registered" ||
+                    item.error?.code === "messaging/invalid-registration-token"
+                )
+            ) {
+                invalidTokens.push(tokens[index]);
+            }
+        });
+
+        if (invalidTokens.length > 0) {
+            await pool.query(
+                `DELETE FROM barber_push_tokens
+                 WHERE token = ANY($1::text[])`,
+                [invalidTokens]
+            );
+        }
+    }
+
+} catch (pushError) {
+    console.error("PUSH SEND ERROR:", pushError.message);
+}
             return res.json({
                 success: true,
                 message: "Appointment request sent",
