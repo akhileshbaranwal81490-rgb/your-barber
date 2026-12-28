@@ -1,13 +1,10 @@
-
+```html
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER - Customer Dashboard</title>
-
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -74,14 +71,6 @@ header{padding:15px}
 <h2>Welcome to YOUR BARBER!</h2>
 <p>Apne area mein best barber dhoondhiye aur appointment book kijiye.</p>
 <p>Find Your Barber. Book Your Style.</p>
-
-<button type="button" id="customerNotificationButton" onclick="enableCustomerNotifications()">
-Enable Notifications
-</button>
-
-<p id="customerNotificationStatus" style="font-size:14px;margin-top:10px;">
-Appointment updates ke liye notifications enable kijiye.
-</p>
 </section>
 
 <div id="message" class="msg"></div>
@@ -237,6 +226,8 @@ document.getElementById("changeTabButton").classList.toggle("active",change);
 document.getElementById("forgotTabButton").classList.toggle("active",!change);
 }
 
+/* MESSAGES */
+
 function showLocalMessage(id,text,type){
 const box=document.getElementById(id);
 box.textContent=text;
@@ -304,214 +295,6 @@ localStorage.removeItem(k);
 sessionStorage.removeItem(k);
 });
 window.location.href="/";
-}
-
-/* FIREBASE CUSTOMER NOTIFICATIONS */
-
-const firebaseConfig = {
-apiKey: "AIzaSyAbyPj0adWo-YSe6MqBLh3bJ6m6gW7VB_I",
-authDomain: "your-barber-302e6.firebaseapp.com",
-projectId: "your-barber-302e6",
-storageBucket: "your-barber-302e6.firebasestorage.app",
-messagingSenderId: "556968225738",
-appId: "1:556968225738:web:05253875302ddda5ea3d33",
-measurementId: "G-YT0J9Y7WZP"
-};
-
-const CUSTOMER_VAPID_KEY =
-"BPTaxaSG5dHMHZbdj39hX64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
-
-let customerMessaging = null;
-
-try{
-if(!firebase.apps.length){
-firebase.initializeApp(firebaseConfig);
-}
-customerMessaging = firebase.messaging();
-}catch(error){
-console.error("Firebase initialization error:",error);
-}
-
-async function saveCustomerPushToken(){
-
-const status=document.getElementById("customerNotificationStatus");
-const button=document.getElementById("customerNotificationButton");
-
-try{
-
-if(!getToken()){
-throw new Error("Please login first.");
-}
-
-if(!customerMessaging){
-throw new Error("Firebase Messaging initialize nahi hua.");
-}
-
-if(!("serviceWorker" in navigator)){
-throw new Error("Is browser mein Service Worker supported nahi hai.");
-}
-
-if(!("Notification" in window)){
-throw new Error("Is browser mein notifications supported nahi hain.");
-}
-
-const registration=await navigator.serviceWorker.register(
-"/service-worker.js"
-);
-
-await navigator.serviceWorker.ready;
-
-const token=await customerMessaging.getToken({
-vapidKey:CUSTOMER_VAPID_KEY,
-serviceWorkerRegistration:registration
-});
-
-if(!token){
-throw new Error("Firebase token nahi mila.");
-}
-
-const response=await fetch(API+"/api/customer/push-token",{
-method:"POST",
-headers:authHeaders(),
-body:JSON.stringify({token:token})
-});
-
-const data=await response.json();
-
-if(!response.ok||!data.success){
-throw new Error(data.message||"Token server par save nahi hua.");
-}
-
-if(button){
-button.classList.add("hidden");
-}
-
-if(status){
-status.textContent="✓ Notifications Enabled";
-}
-
-return true;
-
-}catch(error){
-
-console.error("CUSTOMER PUSH ERROR:",error);
-
-if(status){
-status.textContent="Notification Sync Error: "+error.message;
-}
-
-return false;
-}
-}
-
-/* CUSTOMER MANUALLY ENABLE NOTIFICATIONS */
-
-async function enableCustomerNotifications(){
-
-const status=document.getElementById("customerNotificationStatus");
-const button=document.getElementById("customerNotificationButton");
-
-if(!checkLogin()) return;
-
-if(!("Notification" in window)||!("serviceWorker" in navigator)){
-status.textContent="Is browser mein notifications supported nahi hain.";
-return;
-}
-
-try{
-
-if(Notification.permission==="denied"){
-status.textContent="Notifications browser settings mein blocked hain. Browser settings se allow kijiye.";
-return;
-}
-
-if(Notification.permission==="default"){
-const permission=await Notification.requestPermission();
-
-if(permission!=="granted"){
-status.textContent="Notification permission allow nahi hui.";
-return;
-}
-}
-
-if(button){
-button.disabled=true;
-button.textContent="Enabling...";
-}
-
-if(status){
-status.textContent="Enabling notifications...";
-}
-
-const saved=await saveCustomerPushToken();
-
-if(saved){
-if(status) status.textContent="✓ Notifications Enabled";
-if(button) button.classList.add("hidden");
-}else{
-if(button){
-button.disabled=false;
-button.textContent="Try Again";
-}
-}
-
-}catch(error){
-
-console.error("CUSTOMER PUSH ERROR:",error);
-
-if(status){
-status.textContent="Notification Error: "+error.message;
-}
-
-if(button){
-button.disabled=false;
-button.textContent="Try Again";
-}
-}
-}
-
-/* AUTOMATIC CHECK AFTER LOGIN */
-
-async function checkCustomerNotificationStatus(){
-
-const button=document.getElementById("customerNotificationButton");
-const status=document.getElementById("customerNotificationStatus");
-
-if(!getToken()) return;
-if(!("Notification" in window)) return;
-
-if(Notification.permission==="granted"){
-
-if(status){
-status.textContent="Checking notification status...";
-}
-
-const saved=await saveCustomerPushToken();
-
-if(saved){
-if(button) button.classList.add("hidden");
-}else{
-if(button){
-button.classList.remove("hidden");
-button.disabled=false;
-button.textContent="Enable Notifications";
-}
-}
-
-}else if(Notification.permission==="denied"){
-
-if(status){
-status.textContent="Notifications browser settings mein blocked hain. Browser settings se allow kijiye.";
-}
-
-}else{
-
-if(button){
-button.classList.remove("hidden");
-button.disabled=false;
-button.textContent="Enable Notifications";
-}
-}
 }
 
 /* CHANGE PASSWORD */
@@ -618,6 +401,8 @@ button.textContent="Send Reset Request";
 /* VERIFY OTP */
 
 async function verifyResetOTP(){
+
+if(!checkLogin()) return;
 
 const mobile=document.getElementById("resetMobile").value.trim();
 const otp=document.getElementById("resetOTP").value.trim();
@@ -1157,11 +942,8 @@ list.appendChild(p);
 document.addEventListener("DOMContentLoaded",function(){
 
 if(checkLogin()){
-
 loadBarbers();
 loadAppointments();
-checkCustomerNotificationStatus();
-
 }
 
 });
@@ -1170,3 +952,4 @@ checkCustomerNotificationStatus();
 
 </body>
 </html>
+```
