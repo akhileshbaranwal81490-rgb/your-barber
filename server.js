@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const path = require("path");
 const { Pool } = require("pg");
+const admin = require("firebase-admin");
 require("dotenv").config();
 
 const app = express();
@@ -23,6 +24,29 @@ const pool = new Pool({
 const JWT_SECRET = process.env.JWT_SECRET;
 const ADMIN_SETUP_KEY = process.env.ADMIN_SETUP_KEY;
 const ADMIN_RECOVERY_KEY = process.env.ADMIN_RECOVERY_KEY;
+// FIREBASE ADMIN INITIALIZATION
+let firebaseReady = false;
+
+try {
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+        const serviceAccount = JSON.parse(
+            process.env.FIREBASE_SERVICE_ACCOUNT
+        );
+
+        if (!admin.apps.length) {
+            admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount)
+            });
+        }
+
+        firebaseReady = true;
+        console.log("Firebase Admin initialized successfully");
+    } else {
+        console.log("Firebase Service Account not configured");
+    }
+} catch (error) {
+    console.error("Firebase initialization error:", error.message);
+}
 // DATABASE SETUP
 async function setupDatabase() {
     await pool.query(`
