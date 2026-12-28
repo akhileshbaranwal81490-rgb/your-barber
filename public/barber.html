@@ -248,7 +248,7 @@ async function enablePushNotifications(){
 
     // Firebase messaging service worker
     const registration=await navigator.serviceWorker.register(
-      "/firebase-messaging-sw.js"
+      "/service-worker.js"
     );
 
     await navigator.serviceWorker.ready;
