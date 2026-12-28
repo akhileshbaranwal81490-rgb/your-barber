@@ -1103,12 +1103,79 @@ app.patch(
                 });
             }
 
+            const appointment = result.rows[0];
+
+            // SEND NOTIFICATION TO CUSTOMER
+            try {
+                const tokenResult = await pool.query(
+                    `SELECT token
+                     FROM customer_push_tokens
+                     WHERE user_id = $1`,
+                    [appointment.customer_id]
+                );
+
+                const tokens = tokenResult.rows.map(row => row.token);
+
+                let notificationBody = "";
+
+                if (status === "accepted") {
+                    notificationBody = "Your appointment has been accepted!";
+                } else if (status === "rejected") {
+                    notificationBody = "Your appointment has been rejected.";
+                } else if (status === "completed") {
+                    notificationBody = "Your appointment has been completed!";
+                }
+
+                if (firebaseReady && tokens.length > 0) {
+                    const pushResponse = await admin.messaging()
+                        .sendEachForMulticast({
+                            tokens: tokens,
+                            data: {
+                                title: "YOUR BARBER",
+                                body: notificationBody
+                            },
+                            webpush: {
+                                fcmOptions: {
+                                    link: "https://your-barber.onrender.com/customer.html"
+                                }
+                            }
+                        });
+
+                    const invalidTokens = [];
+
+                    pushResponse.responses.forEach((item, index) => {
+                        if (
+                            !item.success &&
+                            (
+                                item.error?.code === "messaging/registration-token-not-registered" ||
+                                item.error?.code === "messaging/invalid-registration-token"
+                            )
+                        ) {
+                            invalidTokens.push(tokens[index]);
+                        }
+                    });
+
+                    if (invalidTokens.length > 0) {
+                        await pool.query(
+                            `DELETE FROM customer_push_tokens
+                             WHERE token = ANY($1::text[])`,
+                            [invalidTokens]
+                        );
+                    }
+                }
+
+            } catch (pushError) {
+                console.error("CUSTOMER PUSH ERROR:", pushError.message);
+            }
+
             return res.json({
                 success: true,
-                appointment: result.rows[0]
+                appointment: appointment
             });
+
         } catch (error) {
             console.error("APPOINTMENT STATUS ERROR:", error);
+
             return res.status(500).json({
                 success: false,
                 message: "Update failed"
@@ -1116,7 +1183,6 @@ app.patch(
         }
     }
 );
-
 // CUSTOMER APPOINTMENT HISTORY INCLUDING REVIEW DETAILS
 app.get(
     "/api/my-appointments",
