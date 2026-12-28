@@ -389,6 +389,54 @@ app.post(
         }
     }
 );
+// CUSTOMER REGISTER PUSH TOKEN
+app.post(
+    "/api/customer/push-token",
+    authenticate,
+    allowRole("customer"),
+    async (req, res) => {
+        try {
+            if (!firebaseReady) {
+                return res.status(503).json({
+                    success: false,
+                    message: "Push notification service is not configured"
+                });
+            }
+
+            const token = String(req.body.token || "").trim();
+
+            if (!token || token.length > 4096) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid push token is required"
+                });
+            }
+
+            await pool.query(
+                `INSERT INTO customer_push_tokens (user_id, token)
+                 VALUES ($1, $2)
+                 ON CONFLICT (token)
+                 DO UPDATE SET
+                    user_id = EXCLUDED.user_id,
+                    updated_at = CURRENT_TIMESTAMP`,
+                [req.user.id, token]
+            );
+
+            return res.json({
+                success: true,
+                message: "Customer push notification token saved"
+            });
+
+        } catch (error) {
+            console.error("CUSTOMER PUSH TOKEN ERROR:", error.message);
+
+            return res.status(500).json({
+                success: false,
+                message: "Could not save notification token"
+            });
+        }
+    }
+);
 // ONE-TIME ADMIN SETUP
 app.post("/api/admin/setup", async (req, res) => {
     const client = await pool.connect();
