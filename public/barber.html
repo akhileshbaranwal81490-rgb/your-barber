@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -6,153 +6,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER - Barber Dashboard</title>
 
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
+
 <style>
 *{box-sizing:border-box}
-
-body{
-  margin:0;
-  font-family:Arial,sans-serif;
-  background:#f3f5f9;
-  color:#202938;
-}
-
-header{
-  background:#101c35;
-  color:white;
-  padding:18px 5%;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:12px;
-  flex-wrap:wrap;
-}
-
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#202938}
+header{background:#101c35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header h2{margin:0;color:#f5bd4f}
-
-button{
-  border:0;
-  border-radius:8px;
-  padding:11px 16px;
-  font-weight:bold;
-  cursor:pointer;
-}
-
+button{border:0;border-radius:8px;padding:11px 16px;font-weight:bold;cursor:pointer}
 .logout{background:#e9a92e;color:#172033}
-
 main{max-width:1100px;margin:25px auto;padding:0 15px}
-
-.welcome{
-  background:linear-gradient(120deg,#142747,#245b70);
-  color:white;
-  padding:25px;
-  border-radius:14px;
-  margin-bottom:22px;
-}
-
-.panel{
-  background:white;
-  padding:20px;
-  border-radius:13px;
-  margin-bottom:22px;
-  box-shadow:0 3px 14px #0000000b;
-}
-
-.stats{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-  gap:14px;
-  margin-bottom:22px;
-}
-
-.stat{
-  background:white;
-  padding:20px;
-  border-radius:12px;
-  box-shadow:0 3px 14px #0000000b;
-}
-
+.welcome{background:linear-gradient(120deg,#142747,#245b70);color:white;padding:25px;border-radius:14px;margin-bottom:22px}
+.panel{background:white;padding:20px;border-radius:13px;margin-bottom:22px;box-shadow:0 3px 14px #0000000b}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
+.stat{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 14px #0000000b}
 .stat h2{margin:0;color:#15294b;font-size:28px}
 .stat p{margin:7px 0 0;color:#667085}
-
-.booking{
-  border:1px solid #e3e7ee;
-  border-radius:11px;
-  padding:18px;
-  margin:14px 0;
-  background:#fff;
-}
-
+.booking{border:1px solid #e3e7ee;border-radius:11px;padding:18px;margin:14px 0;background:#fff}
 .booking h3{margin:0 0 10px;color:#142747}
-
 .muted{color:#667085;font-size:14px;line-height:1.6}
-
-.status{
-  display:inline-block;
-  padding:6px 11px;
-  border-radius:20px;
-  background:#fff2d8;
-  color:#805400;
-  font-size:12px;
-  font-weight:bold;
-}
-
+.status{display:inline-block;padding:6px 11px;border-radius:20px;background:#fff2d8;color:#805400;font-size:12px;font-weight:bold}
 .status.accepted{background:#e5f8ed;color:#176b3a}
 .status.rejected{background:#ffe8e8;color:#a32020}
 .status.completed{background:#e5edff;color:#245a9b}
-
 .accept{background:#16834a;color:white}
 .reject{background:#c93636;color:white}
 .complete{background:#245a9b;color:white}
 .refresh{background:#e8edf5;color:#172033}
-
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-
 .msg{padding:12px;border-radius:8px;margin:12px 0;display:none}
 .error{background:#ffe8e8;color:#a32020}
 .success{background:#e5f8ed;color:#176b3a}
-
 .empty{color:#667085;padding:15px 0}
-
 button:disabled{opacity:.5;cursor:not-allowed}
-
-.profile-input{
-  display:block;
-  width:100%;
-  padding:12px;
-  border:1px solid #d5dbe5;
-  border-radius:8px;
-  margin:7px 0 15px;
-  font-size:15px;
-}
-
-.profile-label{
-  display:block;
-  font-weight:bold;
-  margin-top:12px;
-}
-
-.save-profile{
-  background:#142747;
-  color:white;
-  width:100%;
-  margin-top:12px;
-}
-
-#myShopPhoto{
-  width:100%;
-  max-width:300px;
-  height:180px;
-  object-fit:cover;
-  border-radius:12px;
-  display:block;
-  margin-bottom:15px;
-}
-
-@media(max-width:600px){
-  header{padding:15px}
-  .panel{padding:15px}
-  .actions button{flex:1}
-}
+.profile-input{display:block;width:100%;padding:12px;border:1px solid #d5dbe5;border-radius:8px;margin:7px 0 15px;font-size:15px}
+.profile-label{display:block;font-weight:bold;margin-top:12px}
+.save-profile{background:#142747;color:white;width:100%;margin-top:12px}
+#myShopPhoto{width:100%;max-width:300px;height:180px;object-fit:cover;border-radius:12px;display:block;margin-bottom:15px}
+.notification-panel{border:1px solid #dce5f2;background:#f7faff}
+.enable-notifications{background:#16834a;color:white;width:100%;margin-top:10px}
+.notification-status{font-size:14px;color:#667085;line-height:1.6;margin-top:10px}
+@media(max-width:600px){header{padding:15px}.panel{padding:15px}.actions button{flex:1}}
 </style>
 </head>
 
@@ -172,117 +67,85 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <div id="message" class="msg"></div>
 
+<section class="panel notification-panel">
+  <h2>🔔 Appointment Notifications</h2>
+  <p class="muted">Nayi booking aane par notification paane ke liye ise enable kijiye. Iske liye browser notification permission deni hogi.</p>
+  <button type="button" class="enable-notifications" id="enableNotificationButton" onclick="enablePushNotifications()">
+    🔔 Enable Notifications
+  </button>
+  <p class="notification-status" id="notificationStatus">Notifications abhi enable nahi hain.</p>
+</section>
+
 <section class="stats">
-
-  <div class="stat">
-    <h2 id="totalCount">0</h2>
-    <p>Total Bookings</p>
-  </div>
-
-  <div class="stat">
-    <h2 id="pendingCount">0</h2>
-    <p>Pending Requests</p>
-  </div>
-
-  <div class="stat">
-    <h2 id="acceptedCount">0</h2>
-    <p>Accepted</p>
-  </div>
-
-  <div class="stat">
-    <h2 id="completedCount">0</h2>
-    <p>Completed</p>
-  </div>
-
+  <div class="stat"><h2 id="totalCount">0</h2><p>Total Bookings</p></div>
+  <div class="stat"><h2 id="pendingCount">0</h2><p>Pending Requests</p></div>
+  <div class="stat"><h2 id="acceptedCount">0</h2><p>Accepted</p></div>
+  <div class="stat"><h2 id="completedCount">0</h2><p>Completed</p></div>
 </section>
 
 <section class="panel">
-
   <h2>🏪 My Shop Profile</h2>
 
-  <img
-    id="myShopPhoto"
-    src="https://placehold.co/400x250?text=Shop+Photo"
-    alt="Shop Photo"
-  >
+  <img id="myShopPhoto" src="https://placehold.co/400x250?text=Shop+Photo" alt="Shop Photo">
 
   <label class="profile-label">Shop Photo</label>
-  <input
-    type="file"
-    id="profilePhoto"
-    class="profile-input"
-    accept="image/jpeg,image/png,image/webp"
-  >
+  <input type="file" id="profilePhoto" class="profile-input" accept="image/jpeg,image/png,image/webp">
 
   <label class="profile-label">Shop Name</label>
-  <input
-    type="text"
-    id="profileShopName"
-    class="profile-input"
-    placeholder="Shop Name"
-  >
+  <input type="text" id="profileShopName" class="profile-input" placeholder="Shop Name">
 
   <label class="profile-label">Address</label>
-  <input
-    type="text"
-    id="profileAddress"
-    class="profile-input"
-    placeholder="Shop Address"
-  >
+  <input type="text" id="profileAddress" class="profile-input" placeholder="Shop Address">
 
   <label class="profile-label">City</label>
-  <input
-    type="text"
-    id="profileCity"
-    class="profile-input"
-    placeholder="City"
-  >
+  <input type="text" id="profileCity" class="profile-input" placeholder="City">
 
   <label class="profile-label">Services (comma separated)</label>
-  <textarea
-    id="profileServices"
-    class="profile-input"
-    rows="3"
-    placeholder="Haircut, Shaving, Hair Colour"
-  ></textarea>
+  <textarea id="profileServices" class="profile-input" rows="3" placeholder="Haircut, Shaving, Hair Colour"></textarea>
 
-  <button
-    type="button"
-    class="save-profile"
-    id="saveProfileButton"
-    onclick="saveShopProfile()"
-  >
-    Save Shop Profile
-  </button>
-
+  <button type="button" class="save-profile" id="saveProfileButton" onclick="saveShopProfile()">Save Shop Profile</button>
 </section>
 
 <section class="panel">
-
   <h2>My Appointment Requests</h2>
-
-  <p class="muted">
-    Customer ki booking ko Accept, Reject ya Completed kar sakte hain.
-  </p>
-
-  <button type="button" class="refresh" onclick="loadAppointments()">
-    ↻ Refresh Bookings
-  </button>
-
-  <div id="appointmentList">
-    <p class="empty">Appointments load ho rahi hain...</p>
-  </div>
-
+  <p class="muted">Customer ki booking ko Accept, Reject ya Completed kar sakte hain.</p>
+  <button type="button" class="refresh" onclick="loadAppointments()">↻ Refresh Bookings</button>
+  <div id="appointmentList"><p class="empty">Appointments load ho rahi hain...</p></div>
 </section>
 
 </main>
 
 <script>
+// FIREBASE CONFIGURATION
+const firebaseConfig = {
+  apiKey: "AIzaSyAbyPj0adWo-YSe6MqBLh3bJ6m6gW7VB_I",
+  authDomain: "your-barber-302e6.firebaseapp.com",
+  projectId: "your-barber-302e6",
+  storageBucket: "your-barber-302e6.firebasestorage.app",
+  messagingSenderId: "556968225738",
+  appId: "1:556968225738:web:05253875302ddda5ea3d33",
+  measurementId: "G-YT0J9Y7WZP"
+};
+
+// FIREBASE PUBLIC VAPID KEY
+const VAPID_KEY = "BPTaxaSG5dHMHZbdj39xH64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
+
+let firebaseMessaging = null;
+
+try {
+  if (typeof firebase !== "undefined" && firebase.apps.length === 0) {
+    firebase.initializeApp(firebaseConfig);
+  }
+
+  if (typeof firebase !== "undefined") {
+    firebaseMessaging = firebase.messaging();
+  }
+} catch (error) {
+  console.error("Firebase initialization error:", error);
+}
 
 // TOKEN
-
 function getToken(){
-
   return localStorage.getItem("yourBarberToken")
     || sessionStorage.getItem("yourBarberToken")
     || localStorage.getItem("token")
@@ -292,546 +155,397 @@ function getToken(){
     || localStorage.getItem("barberToken")
     || sessionStorage.getItem("barberToken")
     || "";
-
 }
 
 // MESSAGE
-
 function showMessage(text,type="error"){
-
   const box=document.getElementById("message");
-
   box.textContent=text;
   box.className="msg "+type;
   box.style.display="block";
-
   window.scrollTo({top:0,behavior:"smooth"});
-
 }
 
 // HTML ESCAPE
-
 function escapeHTML(value){
-
   return String(value??"").replace(/[&<>"']/g,c=>({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#039;"
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
   }[c]));
-
 }
 
 // LOGOUT
-
 function logout(){
-
   [
-    "yourBarberToken",
-    "yourBarberUser",
-    "token",
-    "authToken",
-    "barberToken"
+    "yourBarberToken","yourBarberUser","token","authToken","barberToken"
   ].forEach(k=>{
-
     localStorage.removeItem(k);
     sessionStorage.removeItem(k);
-
   });
-
   window.location.replace("/");
-
 }
 
 // LOGIN CHECK
-
 function checkLogin(){
-
   if(!getToken()){
-
     showMessage("Login token nahi mila. Barber login karke dobara dashboard kholiye.");
-
-    setTimeout(()=>{
-      window.location.replace("/");
-    },1800);
-
+    setTimeout(()=>window.location.replace("/"),1800);
     return false;
-
   }
-
   return true;
-
 }
 
 // AUTH HEADERS
-
 function authHeaders(){
-
   return {
     "Content-Type":"application/json",
     "Authorization":"Bearer "+getToken()
   };
-
 }
 
-// APPOINTMENT COUNTS
+// PUSH NOTIFICATIONS
+async function enablePushNotifications(){
 
-function updateCounts(appointments){
-
-  document.getElementById("totalCount").textContent=
-    appointments.length;
-
-  document.getElementById("pendingCount").textContent=
-    appointments.filter(a=>String(a.status).toLowerCase()==="pending").length;
-
-  document.getElementById("acceptedCount").textContent=
-    appointments.filter(a=>String(a.status).toLowerCase()==="accepted").length;
-
-  document.getElementById("completedCount").textContent=
-    appointments.filter(a=>String(a.status).toLowerCase()==="completed").length;
-
-}
-
-// SHOP PHOTO
-
-let profilePhotoData=null;
-
-document.getElementById("profilePhoto").addEventListener("change",function(){
-
-  const file=this.files[0];
-
-  if(!file) return;
-
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
-
-    alert("JPG, PNG ya WEBP photo select kijiye.");
-
-    this.value="";
-    return;
-
-  }
-
-  const reader=new FileReader();
-
-  reader.onload=function(e){
-
-    const img=new Image();
-
-    img.onload=function(){
-
-      const canvas=document.createElement("canvas");
-
-      const maxSize=1000;
-
-      let width=img.width;
-      let height=img.height;
-
-      if(width>height && width>maxSize){
-
-        height=Math.round(height*maxSize/width);
-        width=maxSize;
-
-      }else if(height>maxSize){
-
-        width=Math.round(width*maxSize/height);
-        height=maxSize;
-
-      }
-
-      canvas.width=width;
-      canvas.height=height;
-
-      canvas.getContext("2d").drawImage(img,0,0,width,height);
-
-      profilePhotoData=canvas.toDataURL("image/jpeg",0.70);
-
-      document.getElementById("myShopPhoto").src=profilePhotoData;
-
-    };
-
-    img.onerror=function(){
-      showMessage("Photo open nahi ho paayi.");
-    };
-
-    img.src=e.target.result;
-
-  };
-
-  reader.onerror=function(){
-    showMessage("Photo read nahi ho paayi.");
-  };
-
-  reader.readAsDataURL(file);
-
-});
-
-// LOAD SHOP PROFILE
-
-async function loadShopProfile(){
+  const button=document.getElementById("enableNotificationButton");
+  const status=document.getElementById("notificationStatus");
 
   if(!checkLogin()) return;
 
+  if(!("Notification" in window)){
+    status.textContent="Aapka browser notifications support nahi karta.";
+    return;
+  }
+
+  if(!("serviceWorker" in navigator)){
+    status.textContent="Is browser mein Service Worker support nahi hai.";
+    return;
+  }
+
+  if(!firebaseMessaging){
+    status.textContent="Firebase load nahi hua. Page refresh karke dobara koshish kijiye.";
+    return;
+  }
+
+  if(!window.isSecureContext){
+    status.textContent="Notifications ke liye secure HTTPS website zaroori hai.";
+    return;
+  }
+
+  if(Notification.permission==="denied"){
+    status.textContent="Browser mein notifications block hain. Site Settings mein jaakar Notifications ko Allow kijiye.";
+    return;
+  }
+
+  button.disabled=true;
+  button.textContent="Please wait...";
+
   try{
 
-    const response=await fetch("/api/barber/profile",{
-      headers:authHeaders()
+    const permission=await Notification.requestPermission();
+
+    if(permission!=="granted"){
+      throw new Error("Notification permission allow nahi hui.");
+    }
+
+    // Firebase messaging service worker
+    const registration=await navigator.serviceWorker.register(
+      "/firebase-messaging-sw.js"
+    );
+
+    await navigator.serviceWorker.ready;
+
+    const pushToken=await firebaseMessaging.getToken({
+      vapidKey:VAPID_KEY,
+      serviceWorkerRegistration:registration
+    });
+
+    if(!pushToken){
+      throw new Error("Firebase Push Token generate nahi hua.");
+    }
+
+    // Save token on YOUR BARBER server
+    const response=await fetch("/api/barber/push-token",{
+      method:"POST",
+      headers:authHeaders(),
+      body:JSON.stringify({token:pushToken})
     });
 
     const data=await response.json();
 
     if(!response.ok || !data.success){
+      throw new Error(data.message || "Push token server par save nahi hua.");
+    }
 
+    status.textContent="✅ Notifications successfully enable ho gayi hain!";
+    button.textContent="✓ Notifications Enabled";
+    showMessage("Appointment notifications enable ho gayi hain!","success");
+
+  }catch(error){
+
+    console.error("Push notification error:",error);
+    status.textContent=error.message || "Notifications enable nahi ho paayi.";
+    button.textContent="🔔 Try Again";
+    button.disabled=false;
+
+  }
+
+}
+
+// APPOINTMENT COUNTS
+function updateCounts(appointments){
+  document.getElementById("totalCount").textContent=appointments.length;
+  document.getElementById("pendingCount").textContent=appointments.filter(a=>String(a.status).toLowerCase()==="pending").length;
+  document.getElementById("acceptedCount").textContent=appointments.filter(a=>String(a.status).toLowerCase()==="accepted").length;
+  document.getElementById("completedCount").textContent=appointments.filter(a=>String(a.status).toLowerCase()==="completed").length;
+}
+
+// SHOP PHOTO
+let profilePhotoData=null;
+
+document.getElementById("profilePhoto").addEventListener("change",function(){
+  const file=this.files[0];
+  if(!file) return;
+
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+    alert("JPG, PNG ya WEBP photo select kijiye.");
+    this.value="";
+    return;
+  }
+
+  const reader=new FileReader();
+
+  reader.onload=function(e){
+    const img=new Image();
+
+    img.onload=function(){
+      const canvas=document.createElement("canvas");
+      const maxSize=1000;
+      let width=img.width;
+      let height=img.height;
+
+      if(width>height && width>maxSize){
+        height=Math.round(height*maxSize/width);
+        width=maxSize;
+      }else if(height>maxSize){
+        width=Math.round(width*maxSize/height);
+        height=maxSize;
+      }
+
+      canvas.width=width;
+      canvas.height=height;
+      canvas.getContext("2d").drawImage(img,0,0,width,height);
+
+      profilePhotoData=canvas.toDataURL("image/jpeg",0.70);
+      document.getElementById("myShopPhoto").src=profilePhotoData;
+    };
+
+    img.onerror=()=>showMessage("Photo open nahi ho paayi.");
+    img.src=e.target.result;
+  };
+
+  reader.onerror=()=>showMessage("Photo read nahi ho paayi.");
+  reader.readAsDataURL(file);
+});
+
+// LOAD SHOP PROFILE
+async function loadShopProfile(){
+  if(!checkLogin()) return;
+
+  try{
+    const response=await fetch("/api/barber/profile",{headers:authHeaders()});
+    const data=await response.json();
+
+    if(!response.ok || !data.success){
       throw new Error(data.message||"Profile load nahi hui.");
-
     }
 
     const profile=data.barber;
 
-    document.getElementById("profileShopName").value=
-      profile.shop_name||"";
+    document.getElementById("profileShopName").value=profile.shop_name||"";
+    document.getElementById("profileAddress").value=profile.address||"";
+    document.getElementById("profileCity").value=profile.city||"";
 
-    document.getElementById("profileAddress").value=
-      profile.address||"";
-
-    document.getElementById("profileCity").value=
-      profile.city||"";
-
-    const services=Array.isArray(profile.services)
-      ?profile.services:[];
-
+    const services=Array.isArray(profile.services)?profile.services:[];
     document.getElementById("profileServices").value=
       services.map(s=>typeof s==="string"?s:(s.name||s.service||""))
       .filter(Boolean).join(", ");
 
     if(profile.shop_photo){
-
-      document.getElementById("myShopPhoto").src=
-        profile.shop_photo;
-
+      document.getElementById("myShopPhoto").src=profile.shop_photo;
     }
 
   }catch(error){
-
     showMessage(error.message);
-
   }
-
 }
 
 // SAVE SHOP PROFILE
-
 async function saveShopProfile(){
-
   if(!checkLogin()) return;
 
   const button=document.getElementById("saveProfileButton");
 
   const payload={
-
     shop_name:document.getElementById("profileShopName").value.trim(),
-
     address:document.getElementById("profileAddress").value.trim(),
-
     city:document.getElementById("profileCity").value.trim(),
-
-    services:document.getElementById("profileServices").value
-      .split(",")
-      .map(s=>s.trim())
-      .filter(Boolean)
-
+    services:document.getElementById("profileServices").value.split(",").map(s=>s.trim()).filter(Boolean)
   };
 
   if(!payload.shop_name||!payload.address||!payload.city||!payload.services.length){
-
     showMessage("Please sabhi shop details bhariye.");
-
     return;
-
   }
 
-  if(profilePhotoData){
-
-    payload.shop_photo=profilePhotoData;
-
-  }
+  if(profilePhotoData) payload.shop_photo=profilePhotoData;
 
   button.disabled=true;
   button.textContent="Saving...";
 
   try{
-
     const response=await fetch("/api/barber/profile",{
-
       method:"PATCH",
-
       headers:authHeaders(),
-
       body:JSON.stringify(payload)
-
     });
 
     const data=await response.json();
 
     if(!response.ok||!data.success){
-
       throw new Error(data.message||"Profile save nahi hui.");
-
     }
 
     showMessage("Shop profile successfully update ho gayi!","success");
-
     profilePhotoData=null;
-
     document.getElementById("profilePhoto").value="";
-
     await loadShopProfile();
 
   }catch(error){
-
     showMessage(error.message);
-
   }finally{
-
     button.disabled=false;
     button.textContent="Save Shop Profile";
-
   }
-
 }
 
 // LOAD APPOINTMENTS
-
 async function loadAppointments(){
-
   if(!checkLogin()) return;
 
   const list=document.getElementById("appointmentList");
-
   list.innerHTML='<p class="empty">Loading appointments...</p>';
 
   try{
-
-    const response=await fetch("/api/barber/appointments",{
-
-      headers:authHeaders()
-
-    });
-
+    const response=await fetch("/api/barber/appointments",{headers:authHeaders()});
     const data=await response.json();
 
     if(!response.ok||!data.success){
-
       throw new Error(data.message||"Appointments load nahi ho paayi.");
-
     }
 
     const appointments=data.appointments||[];
-
     updateCounts(appointments);
 
     if(appointments.length===0){
-
-      list.innerHTML=
-        '<p class="empty">Abhi koi appointment request nahi aayi hai.</p>';
-
+      list.innerHTML='<p class="empty">Abhi koi appointment request nahi aayi hai.</p>';
       return;
-
     }
 
     list.innerHTML="";
 
     appointments.forEach(function(a){
-
       const status=String(a.status||"pending").toLowerCase();
-
       let buttons="";
 
       if(status==="pending"){
-
         buttons=`
           <div class="actions">
-
-            <button type="button" class="accept"
-              onclick="updateStatus('${escapeHTML(a.id)}','accepted',this)">
-              ✓ Accept
-            </button>
-
-            <button type="button" class="reject"
-              onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">
-              ✕ Reject
-            </button>
-
-          </div>
-        `;
-
+            <button type="button" class="accept" onclick="updateStatus('${escapeHTML(a.id)}','accepted',this)">✓ Accept</button>
+            <button type="button" class="reject" onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">✕ Reject</button>
+          </div>`;
       }else if(status==="accepted"){
-
         buttons=`
           <div class="actions">
-
-            <button type="button" class="complete"
-              onclick="updateStatus('${escapeHTML(a.id)}','completed',this)">
-              ✓ Mark Completed
-            </button>
-
-            <button type="button" class="reject"
-              onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">
-              Reject
-            </button>
-
-          </div>
-        `;
-
+            <button type="button" class="complete" onclick="updateStatus('${escapeHTML(a.id)}','completed',this)">✓ Mark Completed</button>
+            <button type="button" class="reject" onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">Reject</button>
+          </div>`;
       }
 
       const booking=document.createElement("div");
-
       booking.className="booking";
 
       const d=String(a.appointment_date||"").substring(0,10);
-
       const p=d.split("-");
-
-      const date=p.length===3
-        ?p[2]+"-"+p[1]+"-"+p[0]
-        :d;
+      const date=p.length===3?p[2]+"-"+p[1]+"-"+p[0]:d;
 
       booking.innerHTML=`
-
         <h3>${escapeHTML(a.customer_name||a.name||"Customer")}</h3>
-
-        <p class="muted">
-          📱 Mobile: ${escapeHTML(a.customer_mobile||a.mobile||"Not available")}
-        </p>
-
+        <p class="muted">📱 Mobile: ${escapeHTML(a.customer_mobile||a.mobile||"Not available")}</p>
         <p><b>Service:</b> ${escapeHTML(a.service||"")}</p>
-
         <p><b>Date:</b> ${escapeHTML(date)}</p>
-
         <p><b>Time:</b> ${escapeHTML(a.appointment_time||"")}</p>
-
-        <span class="status ${escapeHTML(status)}">
-          ${escapeHTML(status.toUpperCase())}
-        </span>
-
+        <span class="status ${escapeHTML(status)}">${escapeHTML(status.toUpperCase())}</span>
         ${buttons}
-
       `;
 
       list.appendChild(booking);
-
     });
 
   }catch(error){
-
     list.innerHTML="";
-
     const p=document.createElement("p");
-
     p.className="empty";
     p.textContent=error.message;
-
     list.appendChild(p);
-
   }
-
 }
 
 // UPDATE APPOINTMENT STATUS
-
 async function updateStatus(id,status,button){
-
   if(!checkLogin()) return;
 
-  const labels={
+  const labels={accepted:"Accept",rejected:"Reject",completed:"Complete"};
 
-    accepted:"Accept",
-    rejected:"Reject",
-    completed:"Complete"
-
-  };
-
-  if(!confirm("Kya aap appointment "+labels[status]+" karna chahte hain?")){
-
-    return;
-
-  }
+  if(!confirm("Kya aap appointment "+labels[status]+" karna chahte hain?")) return;
 
   if(button){
-
     button.disabled=true;
     button.textContent="Updating...";
-
   }
 
   try{
-
-    const response=await fetch(
-
-      "/api/barber/appointments/"+encodeURIComponent(id),
-
-      {
-
-        method:"PATCH",
-
-        headers:authHeaders(),
-
-        body:JSON.stringify({status:status})
-
-      }
-
-    );
+    const response=await fetch("/api/barber/appointments/"+encodeURIComponent(id),{
+      method:"PATCH",
+      headers:authHeaders(),
+      body:JSON.stringify({status:status})
+    });
 
     const data=await response.json();
 
     if(!response.ok||!data.success){
-
       throw new Error(data.message||"Status update nahi ho paya.");
-
     }
 
-    showMessage(
-
-      "Appointment successfully "+labels[status].toLowerCase()+" ho gayi!",
-
-      "success"
-
-    );
-
+    showMessage("Appointment successfully "+labels[status].toLowerCase()+" ho gayi!","success");
     await loadAppointments();
 
   }catch(error){
-
     showMessage(error.message);
 
     if(button){
-
       button.disabled=false;
       button.textContent=labels[status];
-
     }
-
   }
-
 }
 
 // START DASHBOARD
-
 document.addEventListener("DOMContentLoaded",function(){
-
   if(checkLogin()){
-
     loadShopProfile();
-
     loadAppointments();
-
   }
-
 });
-
 </script>
 
 </body>
 </html>
-```
