@@ -153,6 +153,20 @@ await pool.query(`
     password_reset_requests_user_idx
     ON password_reset_requests(user_id)
 `);
+    await pool.query(`
+    CREATE TABLE IF NOT EXISTS barber_push_tokens (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token TEXT NOT NULL UNIQUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+`);
+
+await pool.query(`
+    CREATE INDEX IF NOT EXISTS barber_push_tokens_user_idx
+    ON barber_push_tokens(user_id)
+`);
     console.log("YOUR BARBER Database Ready");
 }
 
