@@ -5,8 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YOUR BARBER - Customer Dashboard</title>
+
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f6fa;color:#202938}
@@ -24,7 +26,7 @@ label{font-weight:bold;font-size:14px}
 .barbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:15px;margin-top:18px}
 .barber{border:1px solid #e2e6ed;border-radius:12px;padding:18px;background:#fff}
 .barber img{width:100%;aspect-ratio:4 / 3;height:auto;object-fit:cover;display:block;border-radius:12px;margin-bottom:12px;cursor:zoom-in}
-.photo-modal{display:none;position:fixed;z-index:99999;inset:0;background:rgba(0,0,0,0.92);align-items:center;justify-content:center;padding:20px}
+.photo-modal{display:none;position:fixed;z-index:99999;inset:0;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:20px}
 .photo-modal img{max-width:95%;max-height:85vh;width:auto;height:auto;object-fit:contain;border-radius:12px;cursor:default}
 .photo-close{position:absolute;top:15px;right:20px;color:white;font-size:35px;background:transparent;padding:5px 12px;cursor:pointer}
 .barber h3{margin:0 0 8px;color:#142747}
@@ -73,8 +75,7 @@ header{padding:15px}
 <p>Apne area mein best barber dhoondhiye aur appointment book kijiye.</p>
 <p>Find Your Barber. Book Your Style.</p>
 
-<button type="button" id="customerNotificationButton"
-onclick="enableCustomerNotifications()">
+<button type="button" id="customerNotificationButton" onclick="enableCustomerNotifications()">
 Enable Notifications
 </button>
 
@@ -85,7 +86,7 @@ Appointment updates ke liye notifications enable kijiye.
 
 <div id="message" class="msg"></div>
 
-<!-- SETTINGS PANEL -->
+<!-- SETTINGS -->
 <section class="panel hidden" id="settingsPanel">
 <h2>⚙ Account Settings</h2>
 
@@ -212,8 +213,12 @@ Apna registered mobile number enter kijiye. Admin aapki request receive karega a
 </div>
 
 <script>
+"use strict";
+
 const API = "";
 let passwordResetToken = "";
+
+/* SETTINGS */
 
 function openSettings(){
 document.getElementById("settingsPanel").classList.remove("hidden");
@@ -239,10 +244,11 @@ box.className="msg "+type;
 box.style.display="block";
 }
 
+/* SHOP PHOTO */
+
 function openShopPhoto(src){
-const modal=document.getElementById("photoModal");
 document.getElementById("largeShopPhoto").src=src;
-modal.style.display="flex";
+document.getElementById("photoModal").style.display="flex";
 }
 
 function closeShopPhoto(){
@@ -253,6 +259,8 @@ document.getElementById("largeShopPhoto").src="";
 document.addEventListener("keydown",function(e){
 if(e.key==="Escape") closeShopPhoto();
 });
+
+/* LOGIN */
 
 function getToken(){
 return sessionStorage.getItem("yourBarberToken")
@@ -298,7 +306,7 @@ sessionStorage.removeItem(k);
 window.location.href="/";
 }
 
-// CUSTOMER FIREBASE PUSH NOTIFICATIONS
+/* FIREBASE CUSTOMER NOTIFICATIONS */
 
 const firebaseConfig = {
 apiKey: "AIzaSyAbyPj0adWo-YSe6MqBLh3bJ6m6gW7VB_I",
@@ -313,70 +321,67 @@ measurementId: "G-YT0J9Y7WZP"
 const CUSTOMER_VAPID_KEY =
 "BPTaxaSG5dHMHZbdj39hX64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
 
-if (!firebase.apps.length) {
+let customerMessaging = null;
+
+try{
+if(!firebase.apps.length){
 firebase.initializeApp(firebaseConfig);
 }
-
-const customerMessaging = firebase.messaging();
-
-// TOKEN SAVE KARNA
-
-async function saveCustomerPushToken() {
-    const status = document.getElementById("customerNotificationStatus");
-    const button = document.getElementById("customerNotificationButton");
-
-    try {
-        if (!getToken()) return false;
-
-        if (!("serviceWorker" in navigator)) {
-            throw new Error("Service Worker supported nahi hai.");
-        }
-
-        const registration = await navigator.serviceWorker.register(
-            "/service-worker.js"
-        );
-
-        await navigator.serviceWorker.ready;
-
-        const token = await customerMessaging.getToken({
-            vapidKey: CUSTOMER_VAPID_KEY,
-            serviceWorkerRegistration: registration
-        });
-
-        if (!token) {
-            throw new Error("Firebase token nahi mila.");
-        }
-
-        const response = await fetch(API + "/api/customer/push-token", {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({ token: token })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-            throw new Error(data.message || "Token server par save nahi hua.");
-        }
-
-        if (button) button.classList.add("hidden");
-
-        if (status) status.textContent = "✓ Notifications Enabled";
-
-        return true;
-
-    } catch (error) {
-        console.error("CUSTOMER PUSH ERROR:", error);
-
-        if (status) {
-            status.textContent = "Notification Sync Error: " + error.message;
-        }
-
-        return false;
-    }
+customerMessaging = firebase.messaging();
+}catch(error){
+console.error("Firebase initialization error:",error);
 }
 
-// SUCCESS: BUTTON HIDE
+async function saveCustomerPushToken(){
+
+const status=document.getElementById("customerNotificationStatus");
+const button=document.getElementById("customerNotificationButton");
+
+try{
+
+if(!getToken()){
+throw new Error("Please login first.");
+}
+
+if(!customerMessaging){
+throw new Error("Firebase Messaging initialize nahi hua.");
+}
+
+if(!("serviceWorker" in navigator)){
+throw new Error("Is browser mein Service Worker supported nahi hai.");
+}
+
+if(!("Notification" in window)){
+throw new Error("Is browser mein notifications supported nahi hain.");
+}
+
+const registration=await navigator.serviceWorker.register(
+"/service-worker.js"
+);
+
+await navigator.serviceWorker.ready;
+
+const token=await customerMessaging.getToken({
+vapidKey:CUSTOMER_VAPID_KEY,
+serviceWorkerRegistration:registration
+});
+
+if(!token){
+throw new Error("Firebase token nahi mila.");
+}
+
+const response=await fetch(API+"/api/customer/push-token",{
+method:"POST",
+headers:authHeaders(),
+body:JSON.stringify({token:token})
+});
+
+const data=await response.json();
+
+if(!response.ok||!data.success){
+throw new Error(data.message||"Token server par save nahi hua.");
+}
+
 if(button){
 button.classList.add("hidden");
 }
@@ -399,10 +404,12 @@ return false;
 }
 }
 
-// CUSTOMER MANUALLY ENABLE KARE
+/* CUSTOMER MANUALLY ENABLE NOTIFICATIONS */
+
 async function enableCustomerNotifications(){
 
 const status=document.getElementById("customerNotificationStatus");
+const button=document.getElementById("customerNotificationButton");
 
 if(!checkLogin()) return;
 
@@ -413,44 +420,66 @@ return;
 
 try{
 
-let permission=Notification.permission;
-
-if(permission==="default"){
-permission=await Notification.requestPermission();
-}
-
-if(permission!=="granted"){
-status.textContent="Notification permission allow nahi hui. Browser settings mein notifications allow kijiye.";
+if(Notification.permission==="denied"){
+status.textContent="Notifications browser settings mein blocked hain. Browser settings se allow kijiye.";
 return;
 }
 
+if(Notification.permission==="default"){
+const permission=await Notification.requestPermission();
+
+if(permission!=="granted"){
+status.textContent="Notification permission allow nahi hui.";
+return;
+}
+}
+
+if(button){
+button.disabled=true;
+button.textContent="Enabling...";
+}
+
+if(status){
 status.textContent="Enabling notifications...";
+}
 
 const saved=await saveCustomerPushToken();
 
 if(saved){
-status.textContent="✓ Notifications Enabled";
+if(status) status.textContent="✓ Notifications Enabled";
+if(button) button.classList.add("hidden");
+}else{
+if(button){
+button.disabled=false;
+button.textContent="Try Again";
+}
 }
 
 }catch(error){
 
 console.error("CUSTOMER PUSH ERROR:",error);
+
+if(status){
 status.textContent="Notification Error: "+error.message;
-
-}
 }
 
-// LOGIN KE BAAD AUTOMATIC CHECK
+if(button){
+button.disabled=false;
+button.textContent="Try Again";
+}
+}
+}
+
+/* AUTOMATIC CHECK AFTER LOGIN */
+
 async function checkCustomerNotificationStatus(){
 
 const button=document.getElementById("customerNotificationButton");
 const status=document.getElementById("customerNotificationStatus");
 
 if(!getToken()) return;
-
 if(!("Notification" in window)) return;
 
-// Permission pehle se granted hai to bina popup ke token sync karein
 if(Notification.permission==="granted"){
 
 if(status){
@@ -459,8 +488,14 @@ status.textContent="Checking notification status...";
 
 const saved=await saveCustomerPushToken();
 
-if(saved && button){
-button.classList.add("hidden");
+if(saved){
+if(button) button.classList.add("hidden");
+}else{
+if(button){
+button.classList.remove("hidden");
+button.disabled=false;
+button.textContent="Enable Notifications";
+}
 }
 
 }else if(Notification.permission==="denied"){
@@ -469,11 +504,20 @@ if(status){
 status.textContent="Notifications browser settings mein blocked hain. Browser settings se allow kijiye.";
 }
 
+}else{
+
+if(button){
+button.classList.remove("hidden");
+button.disabled=false;
+button.textContent="Enable Notifications";
+}
 }
 }
 
 /* CHANGE PASSWORD */
+
 document.getElementById("changePasswordForm").addEventListener("submit",async function(e){
+
 e.preventDefault();
 if(!checkLogin()) return;
 
@@ -496,6 +540,7 @@ button.disabled=true;
 button.textContent="Updating...";
 
 try{
+
 const response=await fetch(API+"/api/change-password",{
 method:"POST",
 headers:authHeaders(),
@@ -512,15 +557,21 @@ this.reset();
 showLocalMessage("changePasswordMessage","Password successfully change ho gaya!","success");
 
 }catch(error){
+
 showLocalMessage("changePasswordMessage",error.message,"error");
+
 }finally{
+
 button.disabled=false;
 button.textContent="Change Password";
+
 }
 });
 
-/* FORGOT PASSWORD - REQUEST */
+/* FORGOT PASSWORD REQUEST */
+
 async function requestResetOTP(){
+
 if(!checkLogin()) return;
 
 const mobile=document.getElementById("resetMobile").value.trim();
@@ -535,6 +586,7 @@ button.disabled=true;
 button.textContent="Sending Request...";
 
 try{
+
 const response=await fetch(API+"/api/password-reset/request",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
@@ -548,18 +600,25 @@ throw new Error(data.message||"Request send nahi hui.");
 }
 
 document.getElementById("forgotStep2").classList.remove("hidden");
+
 showLocalMessage("forgotMessage","Request receive ho gayi hai. Admin se phone par OTP lijiye. OTP 5 minutes tak valid rahega.","success");
 
 }catch(error){
+
 showLocalMessage("forgotMessage",error.message,"error");
+
 }finally{
+
 button.disabled=false;
 button.textContent="Send Reset Request";
+
 }
 }
 
 /* VERIFY OTP */
+
 async function verifyResetOTP(){
+
 const mobile=document.getElementById("resetMobile").value.trim();
 const otp=document.getElementById("resetOTP").value.trim();
 const button=document.getElementById("verifyOtpButton");
@@ -573,6 +632,7 @@ button.disabled=true;
 button.textContent="Verifying...";
 
 try{
+
 const response=await fetch(API+"/api/password-reset/verify",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
@@ -593,15 +653,21 @@ document.getElementById("forgotStep2").classList.add("hidden");
 showLocalMessage("forgotMessage","OTP verified successfully. Ab naya password banaiye.","success");
 
 }catch(error){
+
 showLocalMessage("forgotMessage",error.message,"error");
+
 }finally{
+
 button.disabled=false;
 button.textContent="Verify OTP";
+
 }
 }
 
 /* COMPLETE PASSWORD RESET */
+
 async function completePasswordReset(){
+
 const newPassword=document.getElementById("resetNewPassword").value;
 const confirmPassword=document.getElementById("resetConfirmPassword").value;
 const button=document.getElementById("completeResetButton");
@@ -620,6 +686,7 @@ button.disabled=true;
 button.textContent="Saving...";
 
 try{
+
 const response=await fetch(API+"/api/password-reset/complete",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
@@ -637,6 +704,7 @@ throw new Error(data.message||"Password reset nahi hua.");
 }
 
 passwordResetToken="";
+
 document.getElementById("forgotStep1").classList.remove("hidden");
 document.getElementById("forgotStep2").classList.add("hidden");
 document.getElementById("forgotStep3").classList.add("hidden");
@@ -648,36 +716,52 @@ document.getElementById("resetMobile").value="";
 showLocalMessage("forgotMessage","Password successfully reset ho gaya. Ab apne naye password se login kijiye.","success");
 
 }catch(error){
+
 showLocalMessage("forgotMessage",error.message,"error");
+
 }finally{
+
 button.disabled=false;
 button.textContent="Save New Password";
+
 }
 }
 
 /* SERVICES */
+
 function getServices(value){
+
 try{
+
 if(Array.isArray(value)) return value;
+
 if(typeof value==="string"){
 const parsed=JSON.parse(value||"[]");
 return Array.isArray(parsed)?parsed:[];
 }
+
 }catch(e){}
+
 return [];
 }
 
 /* LOAD BARBERS */
+
 async function loadBarbers(){
+
 const city=document.getElementById("city").value.trim();
 const list=document.getElementById("barberList");
+
 list.innerHTML='<p class="empty">Searching barbers...</p>';
 
 try{
+
 const response=await fetch(API+"/api/barbers?search="+encodeURIComponent(city));
 const data=await response.json();
 
-if(!response.ok||!data.success) throw new Error(data.message||"Barbers load nahi ho paaye.");
+if(!response.ok||!data.success){
+throw new Error(data.message||"Barbers load nahi ho paaye.");
+}
 
 if(!data.barbers||data.barbers.length===0){
 list.innerHTML='<p class="empty">Is search mein koi verified barber nahi mila.</p>';
@@ -687,6 +771,7 @@ return;
 list.innerHTML="";
 
 data.barbers.forEach(function(b){
+
 const services=getServices(b.services);
 const card=document.createElement("div");
 card.className="barber";
@@ -695,7 +780,9 @@ const photo=document.createElement("img");
 photo.src=b.shop_photo||"https://placehold.co/400x300?text=Barber+Shop";
 photo.alt="Shop Photo";
 photo.loading="lazy";
-photo.addEventListener("click",function(){openShopPhoto(photo.src);});
+photo.addEventListener("click",function(){
+openShopPhoto(photo.src);
+});
 
 const heading=document.createElement("h3");
 heading.textContent=b.shop_name||"Barber Shop";
@@ -733,19 +820,25 @@ rating.textContent="⭐ "+(Number(b.average_rating||0).toFixed(1))+" ("+(b.total
 
 card.append(photo,heading,owner,verified,address,serviceInfo,rating,button);
 list.appendChild(card);
+
 });
 
 }catch(error){
+
 list.innerHTML="";
+
 const p=document.createElement("p");
 p.className="empty";
 p.textContent=error.message;
 list.appendChild(p);
+
 }
 }
 
 /* SELECT BARBER */
+
 function selectBarber(id,name,services){
+
 if(!checkLogin()) return;
 
 document.getElementById("barberId").value=id;
@@ -755,25 +848,33 @@ const select=document.getElementById("service");
 select.innerHTML='<option value="">Select service</option>';
 
 services.forEach(function(s){
+
 const value=typeof s==="string"?s:(s.name||s.service||"");
+
 if(!value) return;
+
 const option=document.createElement("option");
 option.value=value;
 option.textContent=value;
 select.appendChild(option);
+
 });
 
 if(select.options.length===1){
+
 const option=document.createElement("option");
 option.value="General Haircut";
 option.textContent="General Haircut";
 select.appendChild(option);
+
 }
 
 const panel=document.getElementById("bookingPanel");
 panel.classList.remove("hidden");
 panel.scrollIntoView({behavior:"smooth",block:"start"});
+
 showMessage("Barber select ho gaya. Ab date, time aur service choose kijiye.","success");
+
 }
 
 function closeBooking(){
@@ -781,8 +882,11 @@ document.getElementById("bookingPanel").classList.add("hidden");
 }
 
 /* BOOK APPOINTMENT */
+
 document.getElementById("bookingForm").addEventListener("submit",async function(e){
+
 e.preventDefault();
+
 if(!checkLogin()) return;
 
 const button=document.getElementById("bookButton");
@@ -812,6 +916,7 @@ button.disabled=true;
 button.textContent="Sending Request...";
 
 try{
+
 const response=await fetch(API+"/api/appointments",{
 method:"POST",
 headers:authHeaders(),
@@ -820,33 +925,50 @@ body:JSON.stringify(payload)
 
 const data=await response.json();
 
-if(!response.ok||!data.success) throw new Error(data.message||"Booking nahi ho paayi.");
+if(!response.ok||!data.success){
+throw new Error(data.message||"Booking nahi ho paayi.");
+}
 
 showMessage("Appointment request successfully barber ko bhej di gayi hai!","success");
+
 this.reset();
 closeBooking();
+
 await loadAppointments();
 
 }catch(error){
+
 showMessage(error.message);
+
 }finally{
+
 button.disabled=false;
 button.textContent="Book Appointment";
+
 }
 });
 
 /* LOAD APPOINTMENTS AND REVIEWS */
+
 async function loadAppointments(){
+
 const list=document.getElementById("appointmentList");
+
 if(!checkLogin()) return;
 
 list.innerHTML='<p class="empty">Loading appointments...</p>';
 
 try{
-const response=await fetch(API+"/api/my-appointments",{headers:authHeaders()});
+
+const response=await fetch(API+"/api/my-appointments",{
+headers:authHeaders()
+});
+
 const data=await response.json();
 
-if(!response.ok||!data.success) throw new Error(data.message||"Appointments load nahi ho paayi.");
+if(!response.ok||!data.success){
+throw new Error(data.message||"Appointments load nahi ho paayi.");
+}
 
 if(!data.appointments||data.appointments.length===0){
 list.innerHTML='<p class="empty">Abhi aapki koi appointment nahi hai.</p>';
@@ -856,6 +978,7 @@ return;
 list.innerHTML="";
 
 data.appointments.forEach(function(a){
+
 const booking=document.createElement("div");
 booking.className="booking";
 
@@ -896,6 +1019,7 @@ reviewArea.appendChild(reviewTitle);
 const hasReview=!!a.review_id;
 
 if(hasReview){
+
 const stars=document.createElement("p");
 stars.textContent="Rating: "+"⭐".repeat(Number(a.rating||0));
 reviewArea.appendChild(stars);
@@ -903,13 +1027,17 @@ reviewArea.appendChild(stars);
 const feedback=document.createElement("p");
 feedback.textContent="Feedback: "+(a.feedback||"No feedback");
 reviewArea.appendChild(feedback);
+
 }else if(String(a.status).toLowerCase()!=="completed"){
+
 const info=document.createElement("p");
 info.textContent="Appointment complete hone ke baad review de sakte hain.";
 reviewArea.appendChild(info);
+
 }
 
 if(String(a.status).toLowerCase()==="completed"){
+
 const editButton=document.createElement("button");
 editButton.type="button";
 editButton.textContent=hasReview?"Edit Review":"Write Review";
@@ -927,10 +1055,12 @@ ratingSelect.style.margin="8px 0";
 ratingSelect.style.padding="10px";
 
 for(let i=1;i<=5;i++){
+
 const option=document.createElement("option");
 option.value=i;
 option.textContent=i+" Star"+(i>1?"s":"");
 ratingSelect.appendChild(option);
+
 }
 
 const feedbackInput=document.createElement("textarea");
@@ -953,6 +1083,7 @@ reviewForm.style.display=reviewForm.style.display==="none"?"block":"none";
 });
 
 saveButton.addEventListener("click",async function(){
+
 const rating=Number(ratingSelect.value);
 const feedback=feedbackInput.value.trim();
 
@@ -965,6 +1096,7 @@ saveButton.disabled=true;
 saveButton.textContent="Saving...";
 
 try{
+
 const url=hasReview?API+"/api/reviews/"+a.review_id:API+"/api/reviews";
 const method=hasReview?"PATCH":"POST";
 
@@ -980,49 +1112,60 @@ body:JSON.stringify(body)
 
 const saveData=await saveResponse.json();
 
-if(!saveResponse.ok||!saveData.success) throw new Error(saveData.message||"Review save nahi hua.");
+if(!saveResponse.ok||!saveData.success){
+throw new Error(saveData.message||"Review save nahi hua.");
+}
 
 alert(hasReview?"Review successfully update ho gaya!":"Review successfully submit ho gaya!");
+
 await loadAppointments();
 
 }catch(error){
+
 alert(error.message);
 saveButton.disabled=false;
 saveButton.textContent=hasReview?"Update Review":"Submit Review";
+
 }
+
 });
 
 reviewForm.append(ratingLabel,ratingSelect,feedbackInput,saveButton);
 reviewArea.append(editButton,reviewForm);
+
 }
 
 booking.appendChild(reviewArea);
 list.appendChild(booking);
+
 });
 
 }catch(error){
+
 list.innerHTML="";
+
 const p=document.createElement("p");
 p.className="empty";
 p.textContent=error.message;
 list.appendChild(p);
+
 }
 }
 
 /* START */
+
 document.addEventListener("DOMContentLoaded",function(){
 
 if(checkLogin()){
 
 loadBarbers();
 loadAppointments();
-
-// Login ke baad notification status automatically check hoga
 checkCustomerNotificationStatus();
 
 }
 
 });
+
 </script>
 
 </body>
