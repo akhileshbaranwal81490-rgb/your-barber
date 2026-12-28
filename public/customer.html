@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -72,12 +72,14 @@ header{padding:15px}
 <h2>Welcome to YOUR BARBER!</h2>
 <p>Apne area mein best barber dhoondhiye aur appointment book kijiye.</p>
 <p>Find Your Barber. Book Your Style.</p>
-  <button type="button" onclick="enableCustomerNotifications()">
-    Enable Notifications
+
+<button type="button" id="customerNotificationButton"
+onclick="enableCustomerNotifications()">
+Enable Notifications
 </button>
 
 <p id="customerNotificationStatus" style="font-size:14px;margin-top:10px;">
-    Appointment updates ke liye notifications enable kijiye.
+Appointment updates ke liye notifications enable kijiye.
 </p>
 </section>
 
@@ -92,7 +94,6 @@ header{padding:15px}
 <button type="button" id="forgotTabButton" onclick="showSettingsTab('forgot')">Forgot Password</button>
 </div>
 
-<!-- CHANGE PASSWORD -->
 <div id="changePasswordSection" class="settings-section">
 <h3>Change Password</h3>
 <p class="muted">Apna current password aur naya password enter kijiye.</p>
@@ -112,7 +113,6 @@ header{padding:15px}
 <div id="changePasswordMessage" class="msg"></div>
 </div>
 
-<!-- FORGOT PASSWORD -->
 <div id="forgotPasswordSection" class="settings-section hidden">
 <h3>Forgot Password</h3>
 
@@ -123,7 +123,6 @@ Apna registered mobile number enter kijiye. Admin aapki request receive karega a
 <div id="forgotStep1">
 <label>Registered Mobile Number</label>
 <input type="tel" id="resetMobile" maxlength="10" inputmode="numeric" placeholder="10 digit mobile number">
-
 <button type="button" id="requestOtpButton" onclick="requestResetOTP()">Send Reset Request</button>
 </div>
 
@@ -131,23 +130,18 @@ Apna registered mobile number enter kijiye. Admin aapki request receive karega a
 <hr>
 <h3>Enter OTP</h3>
 <p class="muted">Admin se phone par mila 6 digit OTP enter kijiye.</p>
-
 <label>6 Digit OTP</label>
 <input type="text" id="resetOTP" maxlength="6" inputmode="numeric" placeholder="Enter OTP">
-
 <button type="button" id="verifyOtpButton" onclick="verifyResetOTP()">Verify OTP</button>
 </div>
 
 <div id="forgotStep3" class="hidden">
 <hr>
 <h3>Create New Password</h3>
-
 <label>New Password</label>
 <input type="password" id="resetNewPassword" minlength="8" autocomplete="new-password">
-
 <label>Confirm New Password</label>
 <input type="password" id="resetConfirmPassword" minlength="8" autocomplete="new-password">
-
 <button type="button" id="completeResetButton" onclick="completePasswordReset()">Save New Password</button>
 </div>
 
@@ -232,10 +226,8 @@ document.getElementById("settingsPanel").classList.add("hidden");
 
 function showSettingsTab(tab){
 const change=tab==="change";
-
 document.getElementById("changePasswordSection").classList.toggle("hidden",!change);
 document.getElementById("forgotPasswordSection").classList.toggle("hidden",change);
-
 document.getElementById("changeTabButton").classList.toggle("active",change);
 document.getElementById("forgotTabButton").classList.toggle("active",!change);
 }
@@ -305,80 +297,161 @@ sessionStorage.removeItem(k);
 });
 window.location.href="/";
 }
+
 // CUSTOMER FIREBASE PUSH NOTIFICATIONS
 
 const firebaseConfig = {
-    apiKey: "AIzaSyAbyPj0adWo-YSe6MqBLh3bJ6m6gW7VB_I",
-    authDomain: "your-barber-302e6.firebaseapp.com",
-    projectId: "your-barber-302e6",
-    storageBucket: "your-barber-302e6.firebasestorage.app",
-    messagingSenderId: "556968225738",
-    appId: "1:556968225738:web:05253875302ddda5ea3d33",
-    measurementId: "G-YT0J9Y7WZP"
+apiKey: "AIzaSyAbyPj0adWo-YSe6MqBLh3bJ6m6gW7VB_I",
+authDomain: "your-barber-302e6.firebaseapp.com",
+projectId: "your-barber-302e6",
+storageBucket: "your-barber-302e6.firebasestorage.app",
+messagingSenderId: "556968225738",
+appId: "1:556968225738:web:05253875302ddda5ea3d33",
+measurementId: "G-YT0J9Y7WZP"
 };
 
 const CUSTOMER_VAPID_KEY =
-"BPTaxaSG5dHMHZbdj39xH64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
+"BPTaxaSG5dHMHZbdj39hX64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
 
 if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
+firebase.initializeApp(firebaseConfig);
 }
 
 const customerMessaging = firebase.messaging();
 
-async function enableCustomerNotifications() {
+// TOKEN SAVE KARNA
+async function saveCustomerPushToken(){
 
-    const status = document.getElementById("customerNotificationStatus");
+const status=document.getElementById("customerNotificationStatus");
+const button=document.getElementById("customerNotificationButton");
 
-    if (!checkLogin()) return;
+try{
 
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-        status.textContent = "Is browser mein notifications supported nahi hain.";
-        return;
-    }
+if(!getToken()) return false;
 
-    try {
-        status.textContent = "Enabling notifications...";
+if(!("serviceWorker" in navigator)) return false;
 
-        const permission = await Notification.requestPermission();
+const registration=await navigator.serviceWorker.register(
+"/firebase-messaging-sw.js"
+);
 
-        if (permission !== "granted") {
-            status.textContent = "Notification permission allow nahi hui.";
-            return;
-        }
+const token=await customerMessaging.getToken({
+vapidKey:CUSTOMER_VAPID_KEY,
+serviceWorkerRegistration:registration
+});
 
-        const registration = await navigator.serviceWorker.register(
-            "/firebase-messaging-sw.js"
-        );
-
-        const token = await customerMessaging.getToken({
-            vapidKey: CUSTOMER_VAPID_KEY,
-            serviceWorkerRegistration: registration
-        });
-
-        if (!token) {
-            throw new Error("Firebase token nahi mila.");
-        }
-
-        const response = await fetch(API + "/api/customer/push-token", {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({ token: token })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-            throw new Error(data.message || "Token save nahi hua.");
-        }
-
-        status.textContent = "✓ Customer Notifications Enabled!";
-
-    } catch (error) {
-        console.error("CUSTOMER PUSH ERROR:", error);
-        status.textContent = "Notification Error: " + error.message;
-    }
+if(!token){
+throw new Error("Firebase token nahi mila.");
 }
+
+const response=await fetch(API+"/api/customer/push-token",{
+method:"POST",
+headers:authHeaders(),
+body:JSON.stringify({token:token})
+});
+
+const data=await response.json();
+
+if(!response.ok||!data.success){
+throw new Error(data.message||"Token server par save nahi hua.");
+}
+
+// SUCCESS: BUTTON HIDE
+if(button){
+button.classList.add("hidden");
+}
+
+if(status){
+status.textContent="✓ Notifications Enabled";
+}
+
+return true;
+
+}catch(error){
+
+console.error("CUSTOMER PUSH ERROR:",error);
+
+if(status){
+status.textContent="Notification Sync Error: "+error.message;
+}
+
+return false;
+}
+}
+
+// CUSTOMER MANUALLY ENABLE KARE
+async function enableCustomerNotifications(){
+
+const status=document.getElementById("customerNotificationStatus");
+
+if(!checkLogin()) return;
+
+if(!("Notification" in window)||!("serviceWorker" in navigator)){
+status.textContent="Is browser mein notifications supported nahi hain.";
+return;
+}
+
+try{
+
+let permission=Notification.permission;
+
+if(permission==="default"){
+permission=await Notification.requestPermission();
+}
+
+if(permission!=="granted"){
+status.textContent="Notification permission allow nahi hui. Browser settings mein notifications allow kijiye.";
+return;
+}
+
+status.textContent="Enabling notifications...";
+
+const saved=await saveCustomerPushToken();
+
+if(saved){
+status.textContent="✓ Notifications Enabled";
+}
+
+}catch(error){
+
+console.error("CUSTOMER PUSH ERROR:",error);
+status.textContent="Notification Error: "+error.message;
+
+}
+}
+
+// LOGIN KE BAAD AUTOMATIC CHECK
+async function checkCustomerNotificationStatus(){
+
+const button=document.getElementById("customerNotificationButton");
+const status=document.getElementById("customerNotificationStatus");
+
+if(!getToken()) return;
+
+if(!("Notification" in window)) return;
+
+// Permission pehle se granted hai to bina popup ke token sync karein
+if(Notification.permission==="granted"){
+
+if(status){
+status.textContent="Checking notification status...";
+}
+
+const saved=await saveCustomerPushToken();
+
+if(saved && button){
+button.classList.add("hidden");
+}
+
+}else if(Notification.permission==="denied"){
+
+if(status){
+status.textContent="Notifications browser settings mein blocked hain. Browser settings se allow kijiye.";
+}
+
+}
+}
+
 /* CHANGE PASSWORD */
 document.getElementById("changePasswordForm").addEventListener("submit",async function(e){
 e.preventDefault();
@@ -918,13 +991,19 @@ list.appendChild(p);
 
 /* START */
 document.addEventListener("DOMContentLoaded",function(){
+
 if(checkLogin()){
+
 loadBarbers();
 loadAppointments();
+
+// Login ke baad notification status automatically check hoga
+checkCustomerNotificationStatus();
+
 }
+
 });
 </script>
 
 </body>
 </html>
-```
