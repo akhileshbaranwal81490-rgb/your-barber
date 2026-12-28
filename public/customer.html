@@ -320,40 +320,60 @@ firebase.initializeApp(firebaseConfig);
 const customerMessaging = firebase.messaging();
 
 // TOKEN SAVE KARNA
-async function saveCustomerPushToken(){
 
-const status=document.getElementById("customerNotificationStatus");
-const button=document.getElementById("customerNotificationButton");
+async function saveCustomerPushToken() {
+    const status = document.getElementById("customerNotificationStatus");
+    const button = document.getElementById("customerNotificationButton");
 
-try{
+    try {
+        if (!getToken()) return false;
 
-if(!getToken()) return false;
+        if (!("serviceWorker" in navigator)) {
+            throw new Error("Service Worker supported nahi hai.");
+        }
 
-if(!("serviceWorker" in navigator)) return false;
+        const registration = await navigator.serviceWorker.register(
+            "/service-worker.js"
+        );
 
-const registration=await navigator.serviceWorker.register(
-"/firebase-messaging-sw.js"
-);
+        await navigator.serviceWorker.ready;
 
-const token=await customerMessaging.getToken({
-vapidKey:CUSTOMER_VAPID_KEY,
-serviceWorkerRegistration:registration
-});
+        const token = await customerMessaging.getToken({
+            vapidKey: CUSTOMER_VAPID_KEY,
+            serviceWorkerRegistration: registration
+        });
 
-if(!token){
-throw new Error("Firebase token nahi mila.");
-}
+        if (!token) {
+            throw new Error("Firebase token nahi mila.");
+        }
 
-const response=await fetch(API+"/api/customer/push-token",{
-method:"POST",
-headers:authHeaders(),
-body:JSON.stringify({token:token})
-});
+        const response = await fetch(API + "/api/customer/push-token", {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({ token: token })
+        });
 
-const data=await response.json();
+        const data = await response.json();
 
-if(!response.ok||!data.success){
-throw new Error(data.message||"Token server par save nahi hua.");
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Token server par save nahi hua.");
+        }
+
+        if (button) button.classList.add("hidden");
+
+        if (status) status.textContent = "✓ Notifications Enabled";
+
+        return true;
+
+    } catch (error) {
+        console.error("CUSTOMER PUSH ERROR:", error);
+
+        if (status) {
+            status.textContent = "Notification Sync Error: " + error.message;
+        }
+
+        return false;
+    }
 }
 
 // SUCCESS: BUTTON HIDE
