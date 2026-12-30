@@ -238,4 +238,464 @@ function closeDrawer(){
   document.body.classList.remove("drawer-open");
 }
 
-document.addEventListener("keydown",
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") closeDrawer();
+});
+
+function logout(){
+  [
+    "yourBarberToken","yourBarberUser","token","authToken","barberToken"
+  ].forEach(k=>{
+    localStorage.removeItem(k);
+    sessionStorage.removeItem(k);
+  });
+  // Push token ko database se delete nahi karna hai.
+  window.location.replace("/");
+}
+
+function checkLogin(){
+  if(!getToken()){
+    showMessage("Login token nahi mila. Barber login karke dobara dashboard kholiye.");
+    setTimeout(()=>window.location.replace("/"),1800);
+    return false;
+  }
+  return true;
+}
+
+function authHeaders(){
+  return {
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+getToken()
+  };
+}
+
+// NOTIFICATION UI
+function notificationUI(enabled,message){
+  const button=document.getElementById("enableNotificationButton");
+  const status=document.getElementById("notificationStatus");
+
+  if(enabled){
+    button.hidden=true;
+    button.disabled=false;
+    status.textContent="✅ Notifications Enabled. Nayi appointment par notification aayega.";
+  }else{
+    button.hidden=false;
+    button.disabled=false;
+    button.textContent="🔔 Enable Notifications";
+    status.textContent=message || "Notifications enable karne ke liye button dabaiye.";
+  }
+}
+
+// REGISTER SERVICE WORKER AND GET FCM TOKEN
+async function getBarberPushToken(){
+  if(!("serviceWorker" in navigator)){
+    throw new Error("Browser Service Worker support nahi karta.");
+  }
+
+  if(!firebaseMessaging){
+    throw new Error("Firebase Messaging load nahi hua. Page refresh kijiye.");
+  }
+
+  const registration=await navigator.serviceWorker.register("/service-worker.js");
+  await navigator.serviceWorker.ready;
+
+  const pushToken=await firebaseMessaging.getToken({
+    vapidKey:VAPID_KEY,
+    serviceWorkerRegistration:registration
+  });
+
+  if(!pushToken){
+    throw new Error("Firebase Push Token generate nahi hua.");
+  }
+
+  return pushToken;
+}
+
+// SAVE TOKEN ON SERVER
+async function saveBarberPushToken(pushToken){
+  const response=await fetch("/api/barber/push-token",{
+    method:"POST",
+    headers:authHeaders(),
+    body:JSON.stringify({token:pushToken})
+  });
+
+  const data=await response.json();
+
+  if(!response.ok || !data.success){
+    throw new Error(data.message || "Push token server par save nahi hua.");
+  }
+
+  return true;
+}
+
+// AUTOMATIC SYNC - NO PERMISSION PROMPT HERE
+let pushSyncRunning=false;
+
+async function syncBarberNotifications(){
+  if(pushSyncRunning) return;
+  if(!getToken()) return;
+
+  if(!("Notification" in window)){
+    notificationUI(false,"Aapka browser notifications support nahi karta.");
+    return;
+  }
+
+  if(Notification.permission==="denied"){
+    notificationUI(false,"Browser Site Settings mein Notifications ko Allow kijiye.");
+    return;
+  }
+
+  if(Notification.permission!=="granted"){
+    notificationUI(false,"Pehli baar Enable Notifications button dabana zaroori hai.");
+    return;
+  }
+
+  pushSyncRunning=true;
+  const status=document.getElementById("notificationStatus");
+  status.textContent="Notifications automatically sync ho rahe hain...";
+
+  try{
+    const pushToken=await getBarberPushToken();
+    await saveBarberPushToken(pushToken);
+    notificationUI(true);
+    console.log("Barber notification token automatically synced.");
+  }catch(error){
+    console.error("Automatic notification sync error:",error);
+    notificationUI(false,"Notification sync nahi hua: "+error.message);
+  }finally{
+    pushSyncRunning=false;
+  }
+}
+
+// FIRST-TIME BUTTON CLICK
+async function enablePushNotifications(){
+  if(!checkLogin()) return;
+
+  const button=document.getElementById("enableNotificationButton");
+  const status=document.getElementById("notificationStatus");
+
+  if(!("Notification" in window)){
+    status.textContent="Aapka browser notifications support nahi karta.";
+    return;
+  }
+
+  if(Notification.permission==="denied"){
+    status.textContent="Browser Site Settings mein jaakar Notifications ko Allow kijiye.";
+    return;
+  }
+
+  button.disabled=true;
+  button.textContent="Please wait...";
+  status.textContent="Notification permission check ho rahi hai...";
+
+  try{
+    let permission=Notification.permission;
+
+    if(permission!=="granted"){
+      permission=await Notification.requestPermission();
+    }
+
+    if(permission!=="granted"){
+      throw new Error("Notification permission Allow nahi hui.");
+    }
+
+    const pushToken=await getBarberPushToken();
+    await saveBarberPushToken(pushToken);
+
+    notificationUI(true);
+    showMessage("Notifications successfully enable ho gayi hain!","success");
+
+  }catch(error){
+    console.error("Push notification error:",error);
+    notificationUI(false,"Notification enable nahi hua: "+error.message);
+    button.textContent="🔔 Try Again";
+  }
+}
+
+// FOREGROUND NOTIFICATION
+if(firebaseMessaging){
+  firebaseMessaging.onMessage(async function(payload){
+    console.log("Foreground notification received:",payload);
+
+    const title=payload.data?.title || payload.notification?.title || "YOUR BARBER";
+    const body=payload.data?.body || payload.notification?.body || "New Appointment Received!";
+
+    try{
+      const registration=await navigator.serviceWorker.ready;
+
+      await registration.showNotification(title,{
+        body:body,
+        icon:"/icons/icon.svg",
+        badge:"/icons/icon.svg",
+        data:{target:"barber"}
+      });
+    }catch(error){
+      console.error("Foreground notification display error:",error);
+    }
+  });
+}
+
+// APPOINTMENT COUNTS
+function updateCounts(appointments){
+  document.getElementById("totalCount").textContent=appointments.length;
+  document.getElementById("pendingCount").textContent=appointments.filter(a=>String(a.status).toLowerCase()==="pending").length;
+  document.getElementById("acceptedCount").textContent=appointments.filter(a=>String(a.status).toLowerCase()==="accepted").length;
+  document.getElementById("completedCount").textContent=appointments.filter(a=>String(a.status).toLowerCase()==="completed").length;
+}
+
+// SHOP PHOTO
+let profilePhotoData=null;
+
+document.getElementById("profilePhoto").addEventListener("change",function(){
+  const file=this.files[0];
+  if(!file) return;
+
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+    alert("JPG, PNG ya WEBP photo select kijiye.");
+    this.value="";
+    return;
+  }
+
+  const reader=new FileReader();
+
+  reader.onload=function(e){
+    const img=new Image();
+
+    img.onload=function(){
+      const canvas=document.createElement("canvas");
+      const maxSize=1000;
+      let width=img.width;
+      let height=img.height;
+
+      if(width>height && width>maxSize){
+        height=Math.round(height*maxSize/width);
+        width=maxSize;
+      }else if(height>maxSize){
+        width=Math.round(width*maxSize/height);
+        height=maxSize;
+      }
+
+      canvas.width=width;
+      canvas.height=height;
+      canvas.getContext("2d").drawImage(img,0,0,width,height);
+
+      profilePhotoData=canvas.toDataURL("image/jpeg",0.70);
+      document.getElementById("myShopPhoto").src=profilePhotoData;
+    };
+
+    img.onerror=()=>showMessage("Photo open nahi ho paayi.");
+    img.src=e.target.result;
+  };
+
+  reader.onerror=()=>showMessage("Photo read nahi ho paayi.");
+  reader.readAsDataURL(file);
+});
+
+// LOAD SHOP PROFILE
+async function loadShopProfile(){
+  if(!checkLogin()) return;
+
+  try{
+    const response=await fetch("/api/barber/profile",{headers:authHeaders()});
+    const data=await response.json();
+
+    if(!response.ok || !data.success){
+      throw new Error(data.message||"Profile load nahi hui.");
+    }
+
+    const profile=data.barber;
+
+    document.getElementById("profileShopName").value=profile.shop_name||"";
+    document.getElementById("profileAddress").value=profile.address||"";
+    document.getElementById("profileCity").value=profile.city||"";
+
+    const services=Array.isArray(profile.services)?profile.services:[];
+    document.getElementById("profileServices").value=
+      services.map(s=>typeof s==="string"?s:(s.name||s.service||""))
+      .filter(Boolean).join(", ");
+
+    if(profile.shop_photo){
+      document.getElementById("myShopPhoto").src=profile.shop_photo;
+    }
+
+  }catch(error){
+    showMessage(error.message);
+  }
+}
+
+// SAVE SHOP PROFILE
+async function saveShopProfile(){
+  if(!checkLogin()) return;
+
+  const button=document.getElementById("saveProfileButton");
+
+  const payload={
+    shop_name:document.getElementById("profileShopName").value.trim(),
+    address:document.getElementById("profileAddress").value.trim(),
+    city:document.getElementById("profileCity").value.trim(),
+    services:document.getElementById("profileServices").value.split(",").map(s=>s.trim()).filter(Boolean)
+  };
+
+  if(!payload.shop_name||!payload.address||!payload.city||!payload.services.length){
+    alert("Please sabhi shop details bhariye.");
+    return;
+  }
+
+  if(profilePhotoData) payload.shop_photo=profilePhotoData;
+
+  button.disabled=true;
+  button.textContent="Saving...";
+
+  try{
+    const response=await fetch("/api/barber/profile",{
+      method:"PATCH",
+      headers:authHeaders(),
+      body:JSON.stringify(payload)
+    });
+
+    const data=await response.json();
+
+    if(!response.ok||!data.success){
+      throw new Error(data.message||"Profile save nahi hui.");
+    }
+
+    profilePhotoData=null;
+    document.getElementById("profilePhoto").value="";
+    await loadShopProfile();
+    closeDrawer();
+    showMessage("Shop profile successfully update ho gayi!","success");
+
+  }catch(error){
+    alert(error.message);
+  }finally{
+    button.disabled=false;
+    button.textContent="Save Shop Profile";
+  }
+}
+
+// LOAD APPOINTMENTS
+async function loadAppointments(){
+  if(!checkLogin()) return;
+
+  const list=document.getElementById("appointmentList");
+  list.innerHTML='<p class="empty">Loading appointments...</p>';
+
+  try{
+    const response=await fetch("/api/barber/appointments",{headers:authHeaders()});
+    const data=await response.json();
+
+    if(!response.ok||!data.success){
+      throw new Error(data.message||"Appointments load nahi ho paayi.");
+    }
+
+    const appointments=data.appointments||[];
+    updateCounts(appointments);
+
+    if(appointments.length===0){
+      list.innerHTML='<p class="empty">Abhi koi appointment request nahi aayi hai.</p>';
+      return;
+    }
+
+    list.innerHTML="";
+
+    appointments.forEach(function(a){
+      const status=String(a.status||"pending").toLowerCase();
+      let buttons="";
+
+      if(status==="pending"){
+        buttons=`
+          <div class="actions">
+            <button type="button" class="accept" onclick="updateStatus('${escapeHTML(a.id)}','accepted',this)">✓ Accept</button>
+            <button type="button" class="reject" onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">✕ Reject</button>
+          </div>`;
+      }else if(status==="accepted"){
+        buttons=`
+          <div class="actions">
+            <button type="button" class="complete" onclick="updateStatus('${escapeHTML(a.id)}','completed',this)">✓ Mark Completed</button>
+            <button type="button" class="reject" onclick="updateStatus('${escapeHTML(a.id)}','rejected',this)">Reject</button>
+          </div>`;
+      }
+
+      const booking=document.createElement("div");
+      booking.className="booking";
+
+      const d=String(a.appointment_date||"").substring(0,10);
+      const p=d.split("-");
+      const date=p.length===3?p[2]+"-"+p[1]+"-"+p[0]:d;
+
+      booking.innerHTML=`
+        <h3>${escapeHTML(a.customer_name||a.name||"Customer")}</h3>
+        <p class="muted">📱 Mobile: ${escapeHTML(a.customer_mobile||a.mobile||"Not available")}</p>
+        <p><b>Service:</b> ${escapeHTML(a.service||"")}</p>
+        <p><b>Date:</b> ${escapeHTML(date)}</p>
+        <p><b>Time:</b> ${escapeHTML(a.appointment_time||"")}</p>
+        <span class="status ${escapeHTML(status)}">${escapeHTML(status.toUpperCase())}</span>
+        ${buttons}
+      `;
+
+      list.appendChild(booking);
+    });
+
+  }catch(error){
+    list.innerHTML="";
+    const p=document.createElement("p");
+    p.className="empty";
+    p.textContent=error.message;
+    list.appendChild(p);
+  }
+}
+
+// UPDATE APPOINTMENT STATUS
+async function updateStatus(id,status,button){
+  if(!checkLogin()) return;
+
+  const labels={accepted:"Accept",rejected:"Reject",completed:"Complete"};
+
+  if(!confirm("Kya aap appointment "+labels[status]+" karna chahte hain?")) return;
+
+  if(button){
+    button.disabled=true;
+    button.textContent="Updating...";
+  }
+
+  try{
+    const response=await fetch("/api/barber/appointments/"+encodeURIComponent(id),{
+      method:"PATCH",
+      headers:authHeaders(),
+      body:JSON.stringify({status:status})
+    });
+
+    const data=await response.json();
+
+    if(!response.ok||!data.success){
+      throw new Error(data.message||"Status update nahi ho paya.");
+    }
+
+    showMessage("Appointment successfully "+labels[status].toLowerCase()+" ho gayi!","success");
+    await loadAppointments();
+
+  }catch(error){
+    showMessage(error.message);
+
+    if(button){
+      button.disabled=false;
+      button.textContent=labels[status];
+    }
+  }
+}
+
+// START DASHBOARD
+document.addEventListener("DOMContentLoaded",function(){
+  if(checkLogin()){
+    loadShopProfile();
+    loadAppointments();
+
+    // Permission pehle se granted hai to bina button dabaye token sync hoga.
+    syncBarberNotifications();
+  }
+});
+</script>
+
+</body>
+</html>
+```
