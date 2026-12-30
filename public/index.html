@@ -4,7 +4,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YOUR BARBER</title>
+
+<title>YOUR BARBER – Online Barber Booking & Find Barber Shops in India</title>
+
+<meta name="description" content="Find trusted barber shops across India with YOUR BARBER. Search nearby barbers, explore services, read customer reviews and book appointments online easily.">
+
+<meta name="keywords" content="YOUR BARBER, barber booking online, barber near me, barber shop India, online haircut booking, book barber appointment, best barber shops">
+
+<meta name="author" content="YOUR BARBER">
+<meta name="robots" content="index, follow">
+<meta name="googlebot" content="index, follow">
+
+<link rel="canonical" href="https://yourbarber.in/">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="YOUR BARBER – Find Your Barber. Book Your Style.">
+<meta property="og:description" content="Find trusted barber shops across India and book your barber appointment online with YOUR BARBER.">
+<meta property="og:url" content="https://yourbarber.in/">
+<meta property="og:site_name" content="YOUR BARBER">
+<meta property="og:image" content="https://yourbarber.in/icons/icon.svg">
+
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="YOUR BARBER – Online Barber Booking">
+<meta name="twitter:description" content="Find trusted barber shops and book your appointment online across India.">
 
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#101010">
@@ -151,7 +173,6 @@ nav a{margin-left:10px}
 let forgotRole = "";
 let resetToken = "";
 
-// TOKEN HELPERS
 function getSavedToken(){
   return localStorage.getItem("yourBarberToken")
     || sessionStorage.getItem("yourBarberToken")
@@ -185,7 +206,6 @@ function isTokenExpired(token){
   }
 }
 
-// AUTOMATIC LOGIN
 (function autoLogin(){
   try{
     const token=getSavedToken();
@@ -200,7 +220,6 @@ function isTokenExpired(token){
 
     const user=JSON.parse(userData);
 
-    // Old sessionStorage login ko permanent storage mein migrate karein
     localStorage.setItem("yourBarberToken",token);
     localStorage.setItem("yourBarberUser",userData);
 
@@ -418,11 +437,9 @@ message.textContent='Please use the correct login option.';
 return;
 }
 
-// PERMANENT LOGIN STORAGE
 localStorage.setItem('yourBarberToken',data.token);
 localStorage.setItem('yourBarberUser',JSON.stringify(data.user));
 
-// Remove old session values
 sessionStorage.removeItem('yourBarberToken');
 sessionStorage.removeItem('yourBarberUser');
 
