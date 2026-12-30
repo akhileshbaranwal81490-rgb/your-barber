@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -115,7 +116,6 @@ nav a{margin-left:10px}
 <button class="btn" onclick="backToOptions()">Back</button>
 </div>
 
-<!-- FORGOT PASSWORD SECTION -->
 <div id="forgotForm" class="card hidden" style="max-width:450px;margin:20px auto">
 <h3>Forgot Password</h3>
 <p id="forgotRoleText">Reset your password</p>
@@ -150,6 +150,76 @@ nav a{margin-left:10px}
 <script>
 let forgotRole = "";
 let resetToken = "";
+
+// TOKEN HELPERS
+function getSavedToken(){
+  return localStorage.getItem("yourBarberToken")
+    || sessionStorage.getItem("yourBarberToken")
+    || "";
+}
+
+function getSavedUser(){
+  return localStorage.getItem("yourBarberUser")
+    || sessionStorage.getItem("yourBarberUser")
+    || "";
+}
+
+function clearSavedLogin(){
+  localStorage.removeItem("yourBarberToken");
+  localStorage.removeItem("yourBarberUser");
+  sessionStorage.removeItem("yourBarberToken");
+  sessionStorage.removeItem("yourBarberUser");
+}
+
+function isTokenExpired(token){
+  try{
+    const parts=token.split(".");
+    if(parts.length!==3) return true;
+
+    const base64=parts[1].replace(/-/g,"+").replace(/_/g,"/");
+    const payload=JSON.parse(atob(base64));
+
+    return !payload.exp || payload.exp*1000<=Date.now();
+  }catch(error){
+    return true;
+  }
+}
+
+// AUTOMATIC LOGIN
+(function autoLogin(){
+  try{
+    const token=getSavedToken();
+    const userData=getSavedUser();
+
+    if(!token||!userData) return;
+
+    if(isTokenExpired(token)){
+      clearSavedLogin();
+      return;
+    }
+
+    const user=JSON.parse(userData);
+
+    // Old sessionStorage login ko permanent storage mein migrate karein
+    localStorage.setItem("yourBarberToken",token);
+    localStorage.setItem("yourBarberUser",userData);
+
+    sessionStorage.removeItem("yourBarberToken");
+    sessionStorage.removeItem("yourBarberUser");
+
+    if(user.role==="barber"){
+      window.location.replace("/barber.html");
+    }else if(user.role==="customer"){
+      window.location.replace("/customer.html");
+    }else{
+      clearSavedLogin();
+    }
+
+  }catch(error){
+    console.error("Automatic login error:",error);
+    clearSavedLogin();
+  }
+})();
 
 function showLogin(role){
 document.getElementById('loginOptions').classList.add('hidden');
@@ -348,10 +418,15 @@ message.textContent='Please use the correct login option.';
 return;
 }
 
-sessionStorage.setItem('yourBarberToken',data.token);
-sessionStorage.setItem('yourBarberUser',JSON.stringify(data.user));
+// PERMANENT LOGIN STORAGE
+localStorage.setItem('yourBarberToken',data.token);
+localStorage.setItem('yourBarberUser',JSON.stringify(data.user));
 
-window.location.href=role==='customer'?'/customer.html':'/barber.html';
+// Remove old session values
+sessionStorage.removeItem('yourBarberToken');
+sessionStorage.removeItem('yourBarberUser');
+
+window.location.replace(role==='customer'?'/customer.html':'/barber.html');
 
 }catch(e){
 message.textContent='Server Error. Please try again.';
@@ -443,4 +518,3 @@ installButton.style.display = "none";
 
 </body>
 </html>
-```
