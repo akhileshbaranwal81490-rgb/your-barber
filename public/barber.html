@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -12,9 +11,12 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#202938}
-header{background:#101c35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body.drawer-open{overflow:hidden}
+header{background:#101c35;color:white;padding:16px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}
 header h2{margin:0;color:#f5bd4f}
+.header-actions{display:flex;align-items:center;gap:10px}
 button{border:0;border-radius:8px;padding:11px 16px;font-weight:bold;cursor:pointer}
+.menu-btn{background:#263c5d;color:white;font-size:23px;padding:8px 14px}
 .logout{background:#e9a92e;color:#172033}
 main{max-width:1100px;margin:25px auto;padding:0 15px}
 .welcome{background:linear-gradient(120deg,#142747,#245b70);color:white;padding:25px;border-radius:14px;margin-bottom:22px}
@@ -40,14 +42,54 @@ main{max-width:1100px;margin:25px auto;padding:0 15px}
 .success{background:#e5f8ed;color:#176b3a}
 .empty{color:#667085;padding:15px 0}
 button:disabled{opacity:.5;cursor:not-allowed}
-.profile-input{display:block;width:100%;padding:12px;border:1px solid #d5dbe5;border-radius:8px;margin:7px 0 15px;font-size:15px}
-.profile-label{display:block;font-weight:bold;margin-top:12px}
-.save-profile{background:#142747;color:white;width:100%;margin-top:12px}
-#myShopPhoto{width:100%;max-width:300px;height:180px;object-fit:cover;border-radius:12px;display:block;margin-bottom:15px}
 .notification-panel{border:1px solid #dce5f2;background:#f7faff}
 .enable-notifications{background:#16834a;color:white;width:100%;margin-top:10px}
 .notification-status{font-size:14px;color:#667085;line-height:1.6;margin-top:10px}
-@media(max-width:600px){header{padding:15px}.panel{padding:15px}.actions button{flex:1}}
+
+/* SIDE DRAWER */
+.drawer-overlay{
+ position:fixed;inset:0;background:rgba(0,0,0,.48);
+ z-index:1000;opacity:0;visibility:hidden;transition:.3s;
+}
+.drawer-overlay.show{opacity:1;visibility:visible}
+.side-drawer{
+ position:fixed;top:0;right:0;width:420px;max-width:92%;
+ height:100%;height:100dvh;background:#fff;z-index:1001;
+ transform:translateX(105%);transition:transform .3s ease;
+ overflow-y:auto;box-shadow:-5px 0 25px #0002;
+}
+.side-drawer.open{transform:translateX(0)}
+.drawer-header{
+ background:#101c35;color:white;padding:19px;
+ display:flex;justify-content:space-between;align-items:center;
+ position:sticky;top:0;z-index:2;
+}
+.drawer-header h2{margin:0;color:#f5bd4f;font-size:20px}
+.close-drawer{background:#344763;color:white;font-size:22px;padding:5px 12px}
+.drawer-content{padding:20px}
+.profile-input{
+ display:block;width:100%;padding:12px;border:1px solid #d5dbe5;
+ border-radius:8px;margin:7px 0 15px;font-size:15px;
+}
+.profile-label{display:block;font-weight:bold;margin-top:12px}
+.save-profile{background:#142747;color:white;width:100%;margin-top:12px}
+#myShopPhoto{
+ width:100%;max-width:300px;height:180px;object-fit:cover;
+ border-radius:12px;display:block;margin:0 auto 15px;
+ background:#f3f5f9;
+}
+.profile-menu-note{
+ background:#f1f5fb;padding:12px;border-radius:9px;
+ color:#526176;font-size:13px;line-height:1.5;
+}
+@media(max-width:600px){
+ header{padding:13px 15px}
+ header h2{font-size:19px}
+ .panel{padding:15px}
+ .actions button{flex:1}
+ .welcome{padding:20px}
+ .side-drawer{width:100%;max-width:90%}
+}
 </style>
 </head>
 
@@ -55,7 +97,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <header>
   <h2>✂ YOUR BARBER</h2>
-  <button type="button" class="logout" onclick="logout()">Logout</button>
+  <div class="header-actions">
+    <button type="button" class="menu-btn" onclick="openDrawer()" aria-label="Open menu">☰</button>
+    <button type="button" class="logout" onclick="logout()">Logout</button>
+  </div>
 </header>
 
 <main>
@@ -63,6 +108,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section class="welcome">
   <h2>Welcome to Barber Dashboard!</h2>
   <p>Apni appointments manage kijiye aur customers ko best service dijiye.</p>
+  <p style="margin-bottom:0;font-size:13px;color:#e4edf7">Apni shop details badalne ke liye upar ☰ Menu kholiye.</p>
 </section>
 
 <div id="message" class="msg"></div>
@@ -84,36 +130,49 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section class="panel">
-  <h2>🏪 My Shop Profile</h2>
-
-  <img id="myShopPhoto" src="https://placehold.co/400x250?text=Shop+Photo" alt="Shop Photo">
-
-  <label class="profile-label">Shop Photo</label>
-  <input type="file" id="profilePhoto" class="profile-input" accept="image/jpeg,image/png,image/webp">
-
-  <label class="profile-label">Shop Name</label>
-  <input type="text" id="profileShopName" class="profile-input" placeholder="Shop Name">
-
-  <label class="profile-label">Address</label>
-  <input type="text" id="profileAddress" class="profile-input" placeholder="Shop Address">
-
-  <label class="profile-label">City</label>
-  <input type="text" id="profileCity" class="profile-input" placeholder="City">
-
-  <label class="profile-label">Services (comma separated)</label>
-  <textarea id="profileServices" class="profile-input" rows="3" placeholder="Haircut, Shaving, Hair Colour"></textarea>
-
-  <button type="button" class="save-profile" id="saveProfileButton" onclick="saveShopProfile()">Save Shop Profile</button>
-</section>
-
-<section class="panel">
-  <h2>My Appointment Requests</h2>
+  <h2>📅 My Appointment Requests</h2>
   <p class="muted">Customer ki booking ko Accept, Reject ya Completed kar sakte hain.</p>
   <button type="button" class="refresh" onclick="loadAppointments()">↻ Refresh Bookings</button>
   <div id="appointmentList"><p class="empty">Appointments load ho rahi hain...</p></div>
 </section>
 
 </main>
+
+<!-- SIDE MENU OVERLAY -->
+<div id="drawerOverlay" class="drawer-overlay" onclick="closeDrawer()"></div>
+
+<!-- SIDE MENU -->
+<aside id="sideDrawer" class="side-drawer" aria-hidden="true">
+  <div class="drawer-header">
+    <h2>🏪 My Shop Profile</h2>
+    <button type="button" class="close-drawer" onclick="closeDrawer()" aria-label="Close menu">×</button>
+  </div>
+
+  <div class="drawer-content">
+    <p class="profile-menu-note">
+      Yahan se apni shop ki photo, naam, address, city aur services update kar sakte hain.
+    </p>
+
+    <img id="myShopPhoto" src="https://placehold.co/400x250?text=Shop+Photo" alt="Shop Photo">
+
+    <label class="profile-label">Shop Photo</label>
+    <input type="file" id="profilePhoto" class="profile-input" accept="image/jpeg,image/png,image/webp">
+
+    <label class="profile-label">Shop Name</label>
+    <input type="text" id="profileShopName" class="profile-input" placeholder="Shop Name">
+
+    <label class="profile-label">Address</label>
+    <input type="text" id="profileAddress" class="profile-input" placeholder="Shop Address">
+
+    <label class="profile-label">City</label>
+    <input type="text" id="profileCity" class="profile-input" placeholder="City">
+
+    <label class="profile-label">Services (comma separated)</label>
+    <textarea id="profileServices" class="profile-input" rows="3" placeholder="Haircut, Shaving, Hair Colour"></textarea>
+
+    <button type="button" class="save-profile" id="saveProfileButton" onclick="saveShopProfile()">Save Shop Profile</button>
+  </div>
+</aside>
 
 <script>
 // FIREBASE CONFIGURATION
@@ -127,8 +186,7 @@ const firebaseConfig = {
   measurementId: "G-YT0J9Y7WZP"
 };
 
-// FIREBASE PUBLIC VAPID KEY
-const VAPID_KEY = "BPTaxaSG5dHMHZbdj39xH64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
+const VAPID_KEY = "BPTaxaSG5dHMHZbdj39hX64oUlVYefhgp0HCs9jbOm6qV6ml-LS2w7Ib80nvKLnxakufezCBTcvf4y9RRn38vw8";
 
 let firebaseMessaging = null;
 
@@ -136,7 +194,6 @@ try {
   if (typeof firebase !== "undefined" && firebase.apps.length === 0) {
     firebase.initializeApp(firebaseConfig);
   }
-
   if (typeof firebase !== "undefined") {
     firebaseMessaging = firebase.messaging();
   }
@@ -173,6 +230,25 @@ function escapeHTML(value){
   }[c]));
 }
 
+// DRAWER
+function openDrawer(){
+  document.getElementById("sideDrawer").classList.add("open");
+  document.getElementById("drawerOverlay").classList.add("show");
+  document.getElementById("sideDrawer").setAttribute("aria-hidden","false");
+  document.body.classList.add("drawer-open");
+}
+
+function closeDrawer(){
+  document.getElementById("sideDrawer").classList.remove("open");
+  document.getElementById("drawerOverlay").classList.remove("show");
+  document.getElementById("sideDrawer").setAttribute("aria-hidden","true");
+  document.body.classList.remove("drawer-open");
+}
+
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape") closeDrawer();
+});
+
 // LOGOUT
 function logout(){
   [
@@ -204,7 +280,6 @@ function authHeaders(){
 
 // PUSH NOTIFICATIONS
 async function enablePushNotifications(){
-
   const button=document.getElementById("enableNotificationButton");
   const status=document.getElementById("notificationStatus");
 
@@ -239,18 +314,13 @@ async function enablePushNotifications(){
   button.textContent="Please wait...";
 
   try{
-
     const permission=await Notification.requestPermission();
 
     if(permission!=="granted"){
       throw new Error("Notification permission allow nahi hui.");
     }
 
-    // Firebase messaging service worker
-    const registration=await navigator.serviceWorker.register(
-      "/service-worker.js"
-    );
-
+    const registration=await navigator.serviceWorker.register("/service-worker.js");
     await navigator.serviceWorker.ready;
 
     const pushToken=await firebaseMessaging.getToken({
@@ -262,7 +332,6 @@ async function enablePushNotifications(){
       throw new Error("Firebase Push Token generate nahi hua.");
     }
 
-    // Save token on YOUR BARBER server
     const response=await fetch("/api/barber/push-token",{
       method:"POST",
       headers:authHeaders(),
@@ -280,14 +349,11 @@ async function enablePushNotifications(){
     showMessage("Appointment notifications enable ho gayi hain!","success");
 
   }catch(error){
-
     console.error("Push notification error:",error);
     status.textContent=error.message || "Notifications enable nahi ho paayi.";
     button.textContent="🔔 Try Again";
     button.disabled=false;
-
   }
-
 }
 
 // APPOINTMENT COUNTS
@@ -392,7 +458,7 @@ async function saveShopProfile(){
   };
 
   if(!payload.shop_name||!payload.address||!payload.city||!payload.services.length){
-    showMessage("Please sabhi shop details bhariye.");
+    alert("Please sabhi shop details bhariye.");
     return;
   }
 
@@ -414,13 +480,14 @@ async function saveShopProfile(){
       throw new Error(data.message||"Profile save nahi hui.");
     }
 
-    showMessage("Shop profile successfully update ho gayi!","success");
     profilePhotoData=null;
     document.getElementById("profilePhoto").value="";
     await loadShopProfile();
+    closeDrawer();
+    showMessage("Shop profile successfully update ho gayi!","success");
 
   }catch(error){
-    showMessage(error.message);
+    alert(error.message);
   }finally{
     button.disabled=false;
     button.textContent="Save Shop Profile";
